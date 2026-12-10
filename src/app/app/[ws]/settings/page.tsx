@@ -29,8 +29,8 @@ export default async function SettingsPage({ params }: PageProps<"/app/[ws]/sett
         <h2 className="font-semibold">Capture leads automatically</h2>
         <p className="mt-1 text-sm text-muted">
           Send website form submissions here and they land in your lead inbox, tagged with their campaign. Works with any
-          HTML form, Zapier, Make, Webflow, WordPress or Elementor webhooks. Direct Meta and Google lead form sync comes
-          with the ad account connection.
+          HTML form, Zapier, Make, Webflow, WordPress or Elementor webhooks. Meta lead form leads arrive automatically once
+          a Facebook Page is picked on the Campaigns page.
         </p>
         <div className="mt-4">
           <div className="text-xs font-semibold uppercase text-muted">Your capture link (keep it private)</div>
@@ -44,6 +44,18 @@ export default async function SettingsPage({ params }: PageProps<"/app/[ws]/sett
           Accepted fields: name (or first_name and last_name), email, phone, message, campaign or utm_campaign, ad or
           utm_content, value. Anything else is saved in the lead&apos;s message.
         </p>
+      </Card>
+
+      <Card className="mt-6">
+        <h2 className="font-semibold">Google Ads lead forms</h2>
+        <p className="mt-1 text-sm text-muted">
+          In Google Ads, open the lead form, go to Lead delivery, and add a webhook with this URL and key. Use &quot;Send test
+          data&quot; to check it.
+        </p>
+        <div className="mt-3 text-xs font-semibold uppercase text-muted">Webhook URL</div>
+        <code className="mt-1 block break-all rounded-lg bg-black/[0.04] p-3 text-xs">{`${origin}/api/webhooks/google-leads/${ws.ingest_token}`}</code>
+        <div className="mt-3 text-xs font-semibold uppercase text-muted">Key</div>
+        <code className="mt-1 block break-all rounded-lg bg-black/[0.04] p-3 text-xs">{ws.ingest_token}</code>
       </Card>
 
       <Card className="mt-6">

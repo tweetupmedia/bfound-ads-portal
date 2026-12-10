@@ -10,6 +10,7 @@ async function WorkspaceNav({ params }: { params: Promise<{ ws: string }> }) {
     { href: `/app/${ws.id}/leads`, label: "Leads" },
     { href: `/app/${ws.id}/content`, label: "Content studio" },
     { href: `/app/${ws.id}/ads`, label: "Campaigns" },
+    { href: `/app/${ws.id}/advisor`, label: "Advisor" },
     ...(ws.intake_id ? [{ href: `/b/${ws.intake_id}`, label: "Campaign blueprint" }] : []),
     { href: `/app/${ws.id}/settings`, label: "Settings" },
   ];

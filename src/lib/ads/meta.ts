@@ -112,3 +112,10 @@ export async function metaInsights(token: string, accountId: string) {
     ),
   }));
 }
+
+/** Subscribes our app to a Page's lead form submissions so new leads reach /api/webhooks/meta. */
+export async function metaSubscribePageLeads(userToken: string, pageId: string) {
+  const page = await graph<{ access_token?: string }>("GET", pageId, userToken, { fields: "access_token" });
+  if (!page.access_token) throw new MetaError("No page access; make sure you're an admin of this Page.");
+  await graph("POST", `${pageId}/subscribed_apps`, page.access_token, { subscribed_fields: "leadgen" });
+}

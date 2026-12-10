@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { requireWorkspace } from "@/lib/crm";
 import { getBlueprint } from "@/lib/store";
+import { metaSubscribePageLeads } from "@/lib/ads/meta";
 import { chooseAccount, connectionToken, disconnect, getConnection, isPlatform, recordLaunch } from "@/lib/ads/connections";
 import { buildGooglePlan, buildMetaPlan } from "@/lib/ads/plan";
 import { pushGoogle, pushMeta } from "@/lib/ads/launch";
@@ -19,6 +20,16 @@ export async function chooseAccountAction(wsId: string, platform: string, _s: Ac
     return { error: (e as Error).message };
   }
   refresh();
+  const page = str(f, "page");
+  if (platform === "meta" && page) {
+    try {
+      const conn = await getConnection(ws.id, "meta");
+      await metaSubscribePageLeads(connectionToken(conn!), page);
+    } catch (e) {
+      return { ok: `Saved, but lead form sync isn't on yet: ${(e as Error).message}` };
+    }
+    return { ok: "Saved. New lead form leads from this Page will arrive in Leads." };
+  }
   return { ok: "Saved" };
 }
 
@@ -57,4 +68,18 @@ export async function launchAction(wsId: string, platform: string, _s: ActionSta
     refresh();
     return { error: msg };
   }
+}
+
+export async function generateAdviceAction(wsId: string): Promise<ActionState> {
+  const { user, ws } = await requireWorkspace(wsId);
+  if (!process.env.ANTHROPIC_API_KEY) return { error: "ANTHROPIC_API_KEY is not set on the server." };
+  try {
+    const { generateAdvice } = await import("@/lib/advisor");
+    await generateAdvice(ws, user.id);
+  } catch (e) {
+    console.error("Advisor failed", e);
+    return { error: (e as Error).message };
+  }
+  refresh();
+  return { ok: "New plan ready." };
 }

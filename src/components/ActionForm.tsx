@@ -13,7 +13,7 @@ export default function ActionForm({
   pendingLabel = "Saving...",
 }: {
   action: (s: ActionState, f: FormData) => Promise<ActionState>;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   submitLabel: string;
   className?: string;
   resetOnSuccess?: boolean;

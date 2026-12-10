@@ -96,4 +96,22 @@ export const SCHEMA: string[] = [
     created_by uuid REFERENCES users(id) ON DELETE SET NULL,
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
+  `CREATE TABLE IF NOT EXISTS advisor_reports (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    report jsonb NOT NULL,
+    snapshot jsonb NOT NULL,
+    created_by uuid REFERENCES users(id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE TABLE IF NOT EXISTS lead_sync_events (
+    id uuid PRIMARY KEY,
+    workspace_id uuid REFERENCES workspaces(id) ON DELETE CASCADE,
+    platform text NOT NULL,
+    external_id text NOT NULL,
+    status text NOT NULL,
+    detail text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (platform, external_id)
+  )`,
 ];
