@@ -7,7 +7,7 @@ const DRAFT_KEY = "bfound-intake-draft";
 const REVIEW = STEPS.length; // index of the review screen
 
 const inputCls =
-  "w-full rounded-lg border border-line bg-white px-3 py-2.5 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
+  "w-full rounded-lg border border-line bg-white px-3 py-2.5 text-ink outline-none focus:border-brand focus:ring-2 focus:ring-black/10";
 
 function FieldInput({
   field,
@@ -230,7 +230,7 @@ export default function IntakeWizard() {
         ) : (
           <>
             <h1 className="text-2xl font-bold text-ink">Review your brief</h1>
-            <p className="mt-1 text-muted">Check everything looks right, then send it to the bfound team.</p>
+            <p className="mt-1 text-muted">Check everything looks right, then send it to the befound team.</p>
             <div className="mt-6 space-y-6">
               {STEPS.map((s, i) => (
                 <section key={s.id} className="rounded-xl border border-line p-4">
@@ -270,7 +270,7 @@ export default function IntakeWizard() {
             <button
               type="button"
               onClick={next}
-              className="rounded-lg bg-brand px-6 py-2.5 font-semibold text-white hover:bg-brand-dark"
+              className="rounded-full bg-brand px-7 py-2.5 font-semibold text-white hover:bg-brand-dark"
             >
               Continue
             </button>
@@ -279,7 +279,7 @@ export default function IntakeWizard() {
               type="button"
               onClick={submit}
               disabled={submitting}
-              className="rounded-lg bg-brand px-6 py-2.5 font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+              className="rounded-full bg-brand px-7 py-2.5 font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
             >
               {submitting ? "Sending..." : "Submit brief"}
             </button>

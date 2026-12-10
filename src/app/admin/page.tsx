@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { STEPS, isVisible } from "@/lib/intake";
 import { listSubmissions } from "@/lib/store";
 
-export const metadata: Metadata = { title: "Briefs | bfound Ads team", robots: { index: false } };
+export const metadata: Metadata = { title: "Briefs | befound ads team", robots: { index: false } };
 
 // Team view of submitted briefs. Gated by ADMIN_KEY: /admin?key=...
 export default function AdminPage({ searchParams }: PageProps<"/admin">) {

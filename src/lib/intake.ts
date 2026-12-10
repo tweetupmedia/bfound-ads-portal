@@ -1,4 +1,4 @@
-// Intake schema for the bfound Ads portal.
+// Intake schema for the befound ads portal.
 // One source of truth: the wizard renders from it and the API validates against it.
 
 export type FieldType =

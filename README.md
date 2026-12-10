@@ -1,4 +1,4 @@
-# bfound Ads portal
+# befound ads portal
 
 Client-facing portal for **ads.bfoundglobal.com**. A client fills in a guided campaign brief; the bfound team reviews it and (in later steps) the portal turns it into Google Ads and Meta Ads campaigns.
 

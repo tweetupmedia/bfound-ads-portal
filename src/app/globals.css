@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
-/* bfound brand tokens. Swap these when final brand colors are confirmed. */
+/* befound brand: monochrome, from the befound logo. */
 :root {
-  --background: #f6f7fb;
-  --foreground: #0b1530;
-  --brand: #3456ff;
-  --brand-dark: #1f36c7;
-  --ink: #0b1530;
-  --muted: #5b6480;
-  --line: #e2e5ef;
+  --background: #ffffff;
+  --foreground: #1e1e1e;
+  --brand: #1e1e1e;
+  --brand-dark: #000000;
+  --ink: #1e1e1e;
+  --muted: #6b6b6b;
+  --line: #e6e6e6;
 }
 
 @theme inline {
@@ -19,7 +19,7 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-outfit);
   --font-mono: var(--font-geist-mono);
 }
 

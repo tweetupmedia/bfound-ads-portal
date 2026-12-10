@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import IntakeWizard from "@/components/IntakeWizard";
 
-export const metadata: Metadata = { title: "Campaign brief | bfound Ads" };
+export const metadata: Metadata = { title: "Campaign brief | befound ads" };
 
 export default function StartPage() {
   return (
