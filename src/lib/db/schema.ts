@@ -70,4 +70,30 @@ export const SCHEMA: string[] = [
     updated_at timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE INDEX IF NOT EXISTS content_ws_idx ON content_items (workspace_id, created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS ad_connections (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    platform text NOT NULL,
+    status text NOT NULL DEFAULT 'choose_account',
+    token_enc text NOT NULL,
+    token_expires_at timestamptz,
+    account_id text,
+    account_name text,
+    currency text,
+    page_id text,
+    page_name text,
+    choices jsonb NOT NULL DEFAULT '{}'::jsonb,
+    connected_by uuid REFERENCES users(id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (workspace_id, platform)
+  )`,
+  `CREATE TABLE IF NOT EXISTS launches (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    platform text NOT NULL,
+    status text NOT NULL,
+    summary jsonb NOT NULL,
+    created_by uuid REFERENCES users(id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
 ];
