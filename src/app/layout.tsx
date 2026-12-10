@@ -24,12 +24,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 ads
               </span>
             </Link>
-            <Link
-              href="/start"
-              className="rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
-            >
-              Start your campaign
-            </Link>
+            <nav className="flex items-center gap-5">
+              <Link href="/app" className="text-sm font-medium text-ink hover:underline">
+                Client portal
+              </Link>
+              <Link
+                href="/start"
+                className="rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
+              >
+                Start your campaign
+              </Link>
+            </nav>
           </div>
         </header>
         <main className="flex-1">{children}</main>
