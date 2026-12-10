@@ -1,5 +1,10 @@
+import { after } from "next/server";
 import { cleanSubmission } from "@/lib/intake";
 import { saveSubmission } from "@/lib/store";
+import { runStrategyEngine } from "@/lib/strategy";
+
+// Blueprint generation runs after the response, within this route's time limit.
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -14,6 +19,7 @@ export async function POST(request: Request) {
   }
   try {
     const sub = await saveSubmission(data);
+    after(() => runStrategyEngine(sub.id));
     return Response.json({ id: sub.id }, { status: 201 });
   } catch (e) {
     console.error("Failed to save intake", e);

@@ -172,9 +172,15 @@ export default function IntakeWizard() {
         <h1 className="mt-6 text-2xl font-bold text-ink">Brief received</h1>
         <p className="mx-auto mt-3 max-w-md text-muted">
           Thanks{data.contactName ? `, ${String(data.contactName).split(" ")[0]}` : ""}. We&apos;re scanning{" "}
-          {display(data.website) || "your website"} and building your campaign blueprint. We&apos;ll email{" "}
-          {display(data.contactEmail)} when it&apos;s ready to review.
+          {display(data.website) || "your website"} and building your campaign blueprint. It takes a few minutes, and we&apos;ll also email{" "}
+          {display(data.contactEmail)} when it&apos;s ready.
         </p>
+        <a
+          href={`/b/${doneId}`}
+          className="mt-8 inline-block rounded-full bg-ink px-7 py-3 font-semibold text-white hover:bg-black"
+        >
+          Watch your blueprint being built
+        </a>
         <p className="mt-6 font-mono text-xs text-muted">Reference: {doneId.slice(0, 8).toUpperCase()}</p>
       </div>
     );

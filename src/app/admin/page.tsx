@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { STEPS, isVisible } from "@/lib/intake";
 import { listSubmissions } from "@/lib/store";
+import RegenerateButton from "@/components/RegenerateButton";
 
 export const metadata: Metadata = { title: "Briefs | befound ads team", robots: { index: false } };
 
@@ -43,6 +44,15 @@ async function Briefs({ searchParams }: Pick<PageProps<"/admin">, "searchParams"
               </span>
               <span className="text-xs text-muted">{new Date(s.createdAt).toLocaleString()}</span>
             </summary>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <a
+                href={`/b/${s.id}?key=${encodeURIComponent(adminKey)}`}
+                className="rounded-full bg-ink px-4 py-1.5 text-sm font-medium text-white"
+              >
+                Open blueprint
+              </a>
+              <RegenerateButton id={s.id} adminKey={adminKey} />
+            </div>
             <div className="mt-4 grid gap-6 md:grid-cols-2">
               {STEPS.map((step) => (
                 <section key={step.id}>
