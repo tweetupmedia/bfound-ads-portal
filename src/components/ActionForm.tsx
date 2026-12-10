@@ -10,12 +10,14 @@ export default function ActionForm({
   submitLabel,
   className = "",
   resetOnSuccess = false,
+  pendingLabel = "Saving...",
 }: {
   action: (s: ActionState, f: FormData) => Promise<ActionState>;
   children: React.ReactNode;
   submitLabel: string;
   className?: string;
   resetOnSuccess?: boolean;
+  pendingLabel?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   const ref = useRef<HTMLFormElement>(null);
@@ -30,7 +32,7 @@ export default function ActionForm({
           disabled={pending}
           className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white hover:bg-black disabled:opacity-60"
         >
-          {pending ? "Saving..." : submitLabel}
+          {pending ? pendingLabel : submitLabel}
         </button>
         {state?.error && <span className="text-sm text-red-600">{state.error}</span>}
         {state?.ok && <span className="text-sm text-green-700">{state.ok}</span>}

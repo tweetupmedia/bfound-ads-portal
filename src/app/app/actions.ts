@@ -16,6 +16,8 @@ import {
   type NewLead,
 } from "@/lib/crm";
 import { normalizeUrl } from "@/lib/intake";
+import { createContent, saveBrandKit, setContentStatus } from "@/lib/content";
+import { BRAND_FIELDS, KINDS, isKind, type BrandKit } from "@/lib/content-schema";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -89,4 +91,43 @@ export async function addMemberAction(wsId: string, _: ActionState, f: FormData)
   );
   refresh();
   return { ok: `${target.name} can now access this workspace.` };
+}
+
+// ---------- content studio ----------
+
+
+export async function saveBrandKitAction(wsId: string, _: ActionState, f: FormData): Promise<ActionState> {
+  await requireWorkspace(wsId);
+  const kit: BrandKit = {};
+  for (const field of BRAND_FIELDS) kit[field.id] = str(f, field.id).slice(0, 3000);
+  await saveBrandKit(wsId, kit);
+  refresh();
+  return { ok: "Brand kit saved" };
+}
+
+export async function generateContentAction(wsId: string, kind: string, _: ActionState, f: FormData): Promise<ActionState> {
+  const { user, ws } = await requireWorkspace(wsId);
+  if (!isKind(kind)) return { error: "Unknown content type" };
+  const input: Record<string, string> = {};
+  for (const [k, v] of f.entries()) if (typeof v === "string" && !k.startsWith("$")) input[k] = v.trim().slice(0, 6000);
+  if (kind === "audit" && !input.handle) return { error: "Enter the profile handle." };
+  let id: string;
+  try {
+    if (!process.env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not set on the server.");
+    const title =
+      input.title ||
+      (kind === "audit" ? `${input.platform || "Instagram"} audit: ${input.handle}` : kind === "creatives" ? `Ad creatives: ${input.focus || "main offer"}` : `Content calendar from ${input.start || "next week"}`);
+    id = await createContent(ws, kind, title, input, user.id);
+  } catch (e) {
+    console.error("Content generation failed", e);
+    return { error: e instanceof Error ? e.message : `Could not create the ${KINDS[kind].label.toLowerCase()}` };
+  }
+  redirect(`/app/${wsId}/content/${id}`);
+}
+
+export async function setContentStatusAction(wsId: string, id: string, status: "draft" | "approved" | "archived") {
+  await requireWorkspace(wsId);
+  await setContentStatus(wsId, id, status);
+  if (status === "archived") redirect(`/app/${wsId}/content`);
+  refresh();
 }

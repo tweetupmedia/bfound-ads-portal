@@ -50,7 +50,8 @@ export async function generateBlueprint(
   pages: ScannedPage[],
 ): Promise<Blueprint> {
   const client = new Anthropic();
-  const response = await client.beta.messages.parse({
+  // Streaming: long structured outputs can exceed the non-streaming request limit.
+  const stream = client.beta.messages.stream({
     model: MODEL,
     max_tokens: 32000,
     betas: ["server-side-fallback-2026-07-01"],
@@ -65,6 +66,7 @@ export async function generateBlueprint(
       },
     ],
   });
+  const response = await stream.finalMessage();
   if (response.stop_reason === "refusal") throw new Error("The model declined to produce this blueprint.");
   if (response.stop_reason === "max_tokens") throw new Error("Blueprint was cut off before it finished.");
   if (!response.parsed_output) throw new Error("Blueprint did not match the expected format.");

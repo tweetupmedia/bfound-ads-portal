@@ -52,4 +52,22 @@ export const SCHEMA: string[] = [
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE INDEX IF NOT EXISTS lead_act_idx ON lead_activities (lead_id, created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS brand_kits (
+    workspace_id uuid PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+    data jsonb NOT NULL,
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE TABLE IF NOT EXISTS content_items (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    kind text NOT NULL,
+    title text NOT NULL,
+    status text NOT NULL DEFAULT 'draft',
+    input jsonb NOT NULL DEFAULT '{}'::jsonb,
+    data jsonb NOT NULL,
+    created_by uuid REFERENCES users(id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS content_ws_idx ON content_items (workspace_id, created_at DESC)`,
 ];
