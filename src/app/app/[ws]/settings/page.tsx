@@ -4,6 +4,29 @@ import { teamEmails } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { Card } from "@/components/ui";
 
+// What is switched on. Only shows whether each key is set, never its value.
+function setupChecks() {
+  const has = (...k: string[]) => k.every((n) => !!process.env[n]);
+  return [
+    { name: "Database", ok: has("DATABASE_URL"), need: "DATABASE_URL" },
+    { name: "File storage for briefs", ok: has("BLOB_READ_WRITE_TOKEN"), need: "BLOB_READ_WRITE_TOKEN" },
+    { name: "Team login list", ok: has("TEAM_EMAILS") || has("AGENCY_EMAILS"), need: "TEAM_EMAILS" },
+    { name: "Token encryption", ok: has("TOKEN_ENCRYPTION_KEY"), need: "TOKEN_ENCRYPTION_KEY" },
+    { name: "Claude (strategy, content, advisor)", ok: has("ANTHROPIC_API_KEY"), need: "ANTHROPIC_API_KEY" },
+    {
+      name: "Meta ads account",
+      ok: has("META_SYSTEM_USER_TOKEN", "META_AD_ACCOUNT_ID") || has("META_APP_ID", "META_APP_SECRET"),
+      need: "META_SYSTEM_USER_TOKEN, META_AD_ACCOUNT_ID, META_PAGE_ID",
+    },
+    { name: "Meta lead form webhook", ok: has("META_APP_SECRET", "META_WEBHOOK_VERIFY_TOKEN"), need: "META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN" },
+    {
+      name: "Google Ads account",
+      ok: has("GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_DEVELOPER_TOKEN"),
+      need: "GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, GOOGLE_ADS_DEVELOPER_TOKEN",
+    },
+  ];
+}
+
 export default async function SettingsPage({ params }: PageProps<"/app/[ws]/settings">) {
   const { ws: wsId } = await params;
   const { ws } = await requireWorkspace(wsId);
@@ -25,6 +48,19 @@ export default async function SettingsPage({ params }: PageProps<"/app/[ws]/sett
   return (
     <div className="mx-auto max-w-4xl px-6 py-10">
       <h1 className="text-4xl font-bold lowercase tracking-tight">settings.</h1>
+
+      <Card className="mt-6">
+        <h2 className="font-semibold">Setup status</h2>
+        <p className="mt-1 text-sm text-muted">What is switched on. Missing keys are added in Vercel, then redeploy.</p>
+        <ul className="mt-3 divide-y divide-line text-sm">
+          {setupChecks().map((c) => (
+            <li key={c.name} className="flex items-start justify-between gap-4 py-2">
+              <span>{c.name}{!c.ok && <span className="block text-xs text-muted">needs {c.need}</span>}</span>
+              <span className={c.ok ? "font-semibold" : "text-muted"}>{c.ok ? "✓ on" : "not set"}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
 
       <Card className="mt-6">
         <h2 className="font-semibold">Capture leads automatically</h2>
