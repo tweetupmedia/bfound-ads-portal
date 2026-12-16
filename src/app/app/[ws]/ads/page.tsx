@@ -92,7 +92,7 @@ function ConnectionCard({ wsId, platform, conn, configured }: { wsId: string; pl
 
 async function Performance({ wsId, conns }: { wsId: string; conns: Connection[] }) {
   const leads = await query<{ campaign: string; n: number }>(
-    `SELECT lower(campaign) AS campaign, count(*)::int AS n FROM leads WHERE workspace_id = $1 AND campaign IS NOT NULL
+    `SELECT lower(campaign) AS campaign, count(*)::int AS n FROM bf_leads WHERE workspace_id = $1 AND campaign IS NOT NULL
      AND created_at > now() - interval '30 days' GROUP BY lower(campaign)`,
     [wsId],
   );

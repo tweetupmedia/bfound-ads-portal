@@ -6,7 +6,7 @@ import { handleGoogleLead, type GoogleLeadPayload } from "@/lib/ads/leadsync";
 
 export async function POST(req: Request, ctx: RouteContext<"/api/webhooks/google-leads/[token]">) {
   const { token } = await ctx.params;
-  const ws = await one<{ id: string }>(`SELECT id FROM workspaces WHERE ingest_token = $1`, [token]);
+  const ws = await one<{ id: string }>(`SELECT id FROM bf_workspaces WHERE ingest_token = $1`, [token]);
   if (!ws) return Response.json({ error: "Unknown link" }, { status: 404 });
   const p = (await req.json().catch(() => null)) as GoogleLeadPayload | null;
   if (!p?.lead_id) return Response.json({ error: "Missing lead_id" }, { status: 400 });

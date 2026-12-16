@@ -25,7 +25,7 @@ const pick = (d: Record<string, unknown>, ...keys: string[]) => {
 
 export async function POST(req: Request, ctx: RouteContext<"/api/capture/[token]">) {
   const { token } = await ctx.params;
-  const ws = await one<{ id: string }>(`SELECT id FROM workspaces WHERE ingest_token = $1`, [token]);
+  const ws = await one<{ id: string }>(`SELECT id FROM bf_workspaces WHERE ingest_token = $1`, [token]);
   if (!ws) return Response.json({ error: "Unknown capture link" }, { status: 404, headers: CORS });
 
   const type = req.headers.get("content-type") ?? "";

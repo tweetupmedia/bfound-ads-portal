@@ -55,7 +55,7 @@ export async function saveConnectionToken(
   userId: string,
 ) {
   await query(
-    `INSERT INTO ad_connections (id, workspace_id, platform, status, token_enc, token_expires_at, choices, connected_by)
+    `INSERT INTO bf_ad_connections (id, workspace_id, platform, status, token_enc, token_expires_at, choices, connected_by)
      VALUES ($1,$2,$3,'choose_account',$4,$5,$6,$7)
      ON CONFLICT (workspace_id, platform) DO UPDATE SET status='choose_account', token_enc=EXCLUDED.token_enc,
        token_expires_at=EXCLUDED.token_expires_at, choices=EXCLUDED.choices, connected_by=EXCLUDED.connected_by,
@@ -65,14 +65,14 @@ export async function saveConnectionToken(
 }
 
 export async function listConnections(wsId: string) {
-  const rows = await query<Connection>(`SELECT * FROM ad_connections WHERE workspace_id = $1`, [wsId]);
+  const rows = await query<Connection>(`SELECT * FROM bf_ad_connections WHERE workspace_id = $1`, [wsId]);
   return (["google", "meta"] as const)
     .map((p) => envConnection(p, wsId) ?? rows.find((r) => r.platform === p))
     .filter((c): c is Connection => Boolean(c));
 }
 
 export async function getConnection(wsId: string, platform: Platform) {
-  return envConnection(platform, wsId) ?? one<Connection>(`SELECT * FROM ad_connections WHERE workspace_id = $1 AND platform = $2`, [wsId, platform]);
+  return envConnection(platform, wsId) ?? one<Connection>(`SELECT * FROM bf_ad_connections WHERE workspace_id = $1 AND platform = $2`, [wsId, platform]);
 }
 
 export async function chooseAccount(wsId: string, platform: Platform, accountId: string, pageId: string | null) {
@@ -83,19 +83,19 @@ export async function chooseAccount(wsId: string, platform: Platform, accountId:
   const page = pageId ? c.choices.pages?.find((p) => p.id === pageId) : null;
   if (pageId && !page) throw new Error("Pick one of the listed pages");
   await query(
-    `UPDATE ad_connections SET status='active', account_id=$1, account_name=$2, currency=$3, page_id=$4, page_name=$5 WHERE id=$6`,
+    `UPDATE bf_ad_connections SET status='active', account_id=$1, account_name=$2, currency=$3, page_id=$4, page_name=$5 WHERE id=$6`,
     [acc.id, acc.name, acc.currency, page?.id ?? null, page?.name ?? null, c.id],
   );
 }
 
 export async function disconnect(wsId: string, platform: Platform) {
-  await query(`DELETE FROM ad_connections WHERE workspace_id = $1 AND platform = $2`, [wsId, platform]);
+  await query(`DELETE FROM bf_ad_connections WHERE workspace_id = $1 AND platform = $2`, [wsId, platform]);
 }
 
 export const connectionToken = (c: Connection) => c.token_plain ?? decrypt(c.token_enc);
 
 export async function recordLaunch(wsId: string, platform: Platform, status: string, summary: unknown, userId: string) {
-  await query(`INSERT INTO launches (id, workspace_id, platform, status, summary, created_by) VALUES ($1,$2,$3,$4,$5,$6)`, [
+  await query(`INSERT INTO bf_launches (id, workspace_id, platform, status, summary, created_by) VALUES ($1,$2,$3,$4,$5,$6)`, [
     randomUUID(),
     wsId,
     platform,
@@ -113,8 +113,8 @@ export interface LaunchSummary {
 
 export async function listLaunches(wsId: string) {
   return query<{ id: string; platform: Platform; status: string; summary: LaunchSummary; created_at: string; user_name: string | null }>(
-    `SELECT l.id, l.platform, l.status, l.summary, l.created_at, u.name AS user_name FROM launches l
-     LEFT JOIN users u ON u.id = l.created_by WHERE l.workspace_id = $1 ORDER BY l.created_at DESC LIMIT 20`,
+    `SELECT l.id, l.platform, l.status, l.summary, l.created_at, u.name AS user_name FROM bf_launches l
+     LEFT JOIN bf_users u ON u.id = l.created_by WHERE l.workspace_id = $1 ORDER BY l.created_at DESC LIMIT 20`,
     [wsId],
   );
 }

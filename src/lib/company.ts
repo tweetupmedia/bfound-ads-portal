@@ -8,13 +8,13 @@ export const companyName = () => process.env.COMPANY_NAME?.trim() || "befound";
 
 export async function getCompanyWorkspace(): Promise<Workspace> {
   const site = process.env.COMPANY_WEBSITE?.trim();
-  const ws = await one<Workspace>(`SELECT * FROM workspaces ORDER BY created_at ASC LIMIT 1`);
+  const ws = await one<Workspace>(`SELECT * FROM bf_workspaces ORDER BY created_at ASC LIMIT 1`);
   if (ws) {
     // Keep the name and website in step with the settings in Vercel.
     const name = process.env.COMPANY_NAME?.trim() || ws.name;
     const website = site ? normalizeUrl(site) : ws.website;
     if (name !== ws.name || website !== ws.website) {
-      await query(`UPDATE workspaces SET name = $1, website = $2 WHERE id = $3`, [name, website, ws.id]);
+      await query(`UPDATE bf_workspaces SET name = $1, website = $2 WHERE id = $3`, [name, website, ws.id]);
       return { ...ws, name, website };
     }
     return ws;

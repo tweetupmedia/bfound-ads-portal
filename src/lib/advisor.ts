@@ -47,11 +47,11 @@ export async function takeSnapshot(ws: Workspace): Promise<Snapshot> {
     leadStats(ws.id),
     query<{ campaign: string; n: number; won: number }>(
       `SELECT coalesce(campaign,'(none)') AS campaign, count(*)::int AS n, count(*) FILTER (WHERE stage='won')::int AS won
-       FROM leads WHERE workspace_id=$1 AND created_at > now() - interval '90 days' GROUP BY 1 ORDER BY 2 DESC LIMIT 30`,
+       FROM bf_leads WHERE workspace_id=$1 AND created_at > now() - interval '90 days' GROUP BY 1 ORDER BY 2 DESC LIMIT 30`,
       [ws.id],
     ),
     query<{ kind: string; status: string; n: number }>(
-      `SELECT kind, status, count(*)::int AS n FROM content_items WHERE workspace_id=$1 GROUP BY 1,2`,
+      `SELECT kind, status, count(*)::int AS n FROM bf_content_items WHERE workspace_id=$1 GROUP BY 1,2`,
       [ws.id],
     ),
     listConnections(ws.id),
@@ -115,7 +115,7 @@ export async function generateAdvice(ws: Workspace, userId: string) {
   if (res.stop_reason === "refusal") throw new Error("The model declined this request.");
   if (!res.parsed_output) throw new Error("The advice did not come back in the expected format. Try again.");
   const id = randomUUID();
-  await query(`INSERT INTO advisor_reports (id, workspace_id, report, snapshot, created_by) VALUES ($1,$2,$3,$4,$5)`, [
+  await query(`INSERT INTO bf_advisor_reports (id, workspace_id, report, snapshot, created_by) VALUES ($1,$2,$3,$4,$5)`, [
     id, ws.id, JSON.stringify(res.parsed_output), JSON.stringify(snapshot), userId,
   ]);
   return id;
@@ -123,7 +123,7 @@ export async function generateAdvice(ws: Workspace, userId: string) {
 
 export async function listReports(wsId: string) {
   return query<{ id: string; report: AdvisorReport; created_at: string }>(
-    `SELECT id, report, created_at FROM advisor_reports WHERE workspace_id=$1 ORDER BY created_at DESC LIMIT 10`,
+    `SELECT id, report, created_at FROM bf_advisor_reports WHERE workspace_id=$1 ORDER BY created_at DESC LIMIT 10`,
     [wsId],
   );
 }

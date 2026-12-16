@@ -86,7 +86,7 @@ export async function addMemberAction(wsId: string, _: ActionState, f: FormData)
   const target = await findUserByEmail(email);
   if (!target) return { error: "No account with that email yet. Ask them to sign up first, then add them here." };
   await query(
-    `INSERT INTO memberships (user_id, workspace_id, role) VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING`,
+    `INSERT INTO bf_memberships (user_id, workspace_id, role) VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING`,
     [target.id, wsId],
   );
   refresh();

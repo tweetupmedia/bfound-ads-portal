@@ -7,7 +7,7 @@ import { Card } from "@/components/ui";
 export default async function SettingsPage({ params }: PageProps<"/app/[ws]/settings">) {
   const { ws: wsId } = await params;
   const { ws } = await requireWorkspace(wsId);
-  const users = await query<{ name: string; email: string }>(`SELECT name, email FROM users ORDER BY name`);
+  const users = await query<{ name: string; email: string }>(`SELECT name, email FROM bf_users ORDER BY name`);
   const team = teamEmails();
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;

@@ -19,7 +19,7 @@ export async function signupAction(_: FormState, form: FormData): Promise<FormSt
   if (password.length < 10) return { error: "Use a password of at least 10 characters.", values };
   // Internal tool: only team emails may sign up. With no list set, only the very first account can be created.
   const team = teamEmails();
-  if (team.length ? !team.includes(email.toLowerCase()) : await one(`SELECT id FROM users LIMIT 1`))
+  if (team.length ? !team.includes(email.toLowerCase()) : await one(`SELECT id FROM bf_users LIMIT 1`))
     return { error: "This email isn't on the team list. Ask an admin to add it to TEAM_EMAILS.", values };
   if (await findUserByEmail(email)) return { error: "An account with this email already exists. Log in instead.", values };
   const user = await createUser(email, name, password);

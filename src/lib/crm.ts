@@ -70,22 +70,22 @@ export async function createWorkspace(
 ): Promise<Workspace> {
   const id = randomUUID();
   const [ws] = await query<Workspace>(
-    `INSERT INTO workspaces (id, name, website, intake_id, ingest_token) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+    `INSERT INTO bf_workspaces (id, name, website, intake_id, ingest_token) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
     [id, name.trim(), website, intakeId, randomBytes(18).toString("base64url")],
   );
-  if (ownerId) await query(`INSERT INTO memberships (user_id, workspace_id, role) VALUES ($1, $2, 'owner')`, [ownerId, id]);
+  if (ownerId) await query(`INSERT INTO bf_memberships (user_id, workspace_id, role) VALUES ($1, $2, 'owner')`, [ownerId, id]);
   return ws;
 }
 
 export async function listWorkspaces(user: User) {
   const sql = `SELECT w.*,
-      (SELECT count(*) FROM leads l WHERE l.workspace_id = w.id)::int AS lead_count,
-      (SELECT count(*) FROM leads l WHERE l.workspace_id = w.id AND l.stage = 'new')::int AS new_count
-    FROM workspaces w`;
+      (SELECT count(*) FROM bf_leads l WHERE l.workspace_id = w.id)::int AS lead_count,
+      (SELECT count(*) FROM bf_leads l WHERE l.workspace_id = w.id AND l.stage = 'new')::int AS new_count
+    FROM bf_workspaces w`;
   return user.is_agency
     ? query<Workspace & { lead_count: number; new_count: number }>(`${sql} ORDER BY w.created_at DESC`)
     : query<Workspace & { lead_count: number; new_count: number }>(
-        `${sql} JOIN memberships m ON m.workspace_id = w.id WHERE m.user_id = $1 ORDER BY w.created_at DESC`,
+        `${sql} JOIN bf_memberships m ON m.workspace_id = w.id WHERE m.user_id = $1 ORDER BY w.created_at DESC`,
         [user.id],
       );
 }
@@ -95,14 +95,14 @@ export async function requireWorkspace(wsId: string): Promise<{ user: User; ws: 
   const user = await requireUser();
   if (!/^[0-9a-f-]{36}$/i.test(wsId)) notFound();
   // Internal tool: every signed-in team member can use the company workspace.
-  const ws = await one<Workspace>(`SELECT * FROM workspaces WHERE id = $1`, [wsId]);
+  const ws = await one<Workspace>(`SELECT * FROM bf_workspaces WHERE id = $1`, [wsId]);
   if (!ws) notFound();
   return { user, ws };
 }
 
 export async function listMembers(wsId: string) {
   return query<{ id: string; name: string; email: string; role: string }>(
-    `SELECT u.id, u.name, u.email, m.role FROM memberships m JOIN users u ON u.id = m.user_id
+    `SELECT u.id, u.name, u.email, m.role FROM bf_memberships m JOIN bf_users u ON u.id = m.user_id
      WHERE m.workspace_id = $1 ORDER BY u.name`,
     [wsId],
   );
@@ -130,7 +130,7 @@ export async function createLead(wsId: string, input: NewLead, userId: string | 
   const id = randomUUID();
   const source = input.source && isSource(input.source) ? input.source : "manual";
   const [lead] = await query<Lead>(
-    `INSERT INTO leads (id, workspace_id, name, email, phone, source, campaign, ad, value, message)
+    `INSERT INTO bf_leads (id, workspace_id, name, email, phone, source, campaign, ad, value, message)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
     [
       id,
@@ -164,18 +164,18 @@ export async function listLeads(wsId: string, filters: { stage?: string; source?
     params.push(`%${filters.q.slice(0, 100)}%`);
     where.push(`(name ILIKE $${params.length} OR email ILIKE $${params.length} OR phone ILIKE $${params.length} OR campaign ILIKE $${params.length})`);
   }
-  return query<Lead>(`SELECT * FROM leads WHERE ${where.join(" AND ")} ORDER BY created_at DESC LIMIT 1000`, params);
+  return query<Lead>(`SELECT * FROM bf_leads WHERE ${where.join(" AND ")} ORDER BY created_at DESC LIMIT 1000`, params);
 }
 
 export async function getLead(wsId: string, leadId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(leadId)) return null;
-  return one<Lead>(`SELECT * FROM leads WHERE id = $1 AND workspace_id = $2`, [leadId, wsId]);
+  return one<Lead>(`SELECT * FROM bf_leads WHERE id = $1 AND workspace_id = $2`, [leadId, wsId]);
 }
 
 export async function setStage(wsId: string, leadId: string, stage: StageId, userId: string) {
   const lead = await getLead(wsId, leadId);
   if (!lead || lead.stage === stage) return;
-  await query(`UPDATE leads SET stage = $1, updated_at = now() WHERE id = $2`, [stage, leadId]);
+  await query(`UPDATE bf_leads SET stage = $1, updated_at = now() WHERE id = $2`, [stage, leadId]);
   await addActivity(leadId, userId, "stage", `Moved from ${stageLabel(lead.stage)} to ${stageLabel(stage)}`);
 }
 
@@ -183,7 +183,7 @@ export async function updateLeadDetails(wsId: string, leadId: string, input: New
   const lead = await getLead(wsId, leadId);
   if (!lead) return;
   await query(
-    `UPDATE leads SET name=$1, email=$2, phone=$3, source=$4, campaign=$5, ad=$6, value=$7, updated_at=now() WHERE id=$8`,
+    `UPDATE bf_leads SET name=$1, email=$2, phone=$3, source=$4, campaign=$5, ad=$6, value=$7, updated_at=now() WHERE id=$8`,
     [
       trimOrNull(input.name, 200) ?? lead.name,
       trimOrNull(input.email, 200),
@@ -199,7 +199,7 @@ export async function updateLeadDetails(wsId: string, leadId: string, input: New
 }
 
 export async function addActivity(leadId: string, userId: string | null, kind: Activity["kind"], body: string) {
-  await query(`INSERT INTO lead_activities (id, lead_id, user_id, kind, body) VALUES ($1,$2,$3,$4,$5)`, [
+  await query(`INSERT INTO bf_lead_activities (id, lead_id, user_id, kind, body) VALUES ($1,$2,$3,$4,$5)`, [
     randomUUID(),
     leadId,
     userId,
@@ -210,8 +210,8 @@ export async function addActivity(leadId: string, userId: string | null, kind: A
 
 export async function listActivities(leadId: string) {
   return query<Activity>(
-    `SELECT a.id, a.kind, a.body, a.created_at, u.name AS user_name FROM lead_activities a
-     LEFT JOIN users u ON u.id = a.user_id WHERE a.lead_id = $1 ORDER BY a.created_at DESC`,
+    `SELECT a.id, a.kind, a.body, a.created_at, u.name AS user_name FROM bf_lead_activities a
+     LEFT JOIN bf_users u ON u.id = a.user_id WHERE a.lead_id = $1 ORDER BY a.created_at DESC`,
     [leadId],
   );
 }
@@ -220,7 +220,7 @@ export async function leadStats(wsId: string) {
   const rows = await query<{ stage: string; source: string; n: number; value: string | null; recent: number }>(
     `SELECT stage, source, count(*)::int AS n, sum(value)::text AS value,
        count(*) FILTER (WHERE created_at > now() - interval '30 days')::int AS recent
-     FROM leads WHERE workspace_id = $1 GROUP BY stage, source`,
+     FROM bf_leads WHERE workspace_id = $1 GROUP BY stage, source`,
     [wsId],
   );
   const total = rows.reduce((a, r) => a + r.n, 0);

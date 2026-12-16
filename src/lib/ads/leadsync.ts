@@ -18,7 +18,7 @@ function toLead(f: Fields) {
 /** Records the event; returns false if this lead was already handled (failed ones may retry). */
 async function claim(wsId: string | null, platform: string, externalId: string) {
   const rows = await query<{ id: string }>(
-    `INSERT INTO lead_sync_events (id, workspace_id, platform, external_id, status) VALUES ($1,$2,$3,$4,'received')
+    `INSERT INTO bf_lead_sync_events (id, workspace_id, platform, external_id, status) VALUES ($1,$2,$3,$4,'received')
      ON CONFLICT (platform, external_id) DO UPDATE SET status='received', workspace_id=EXCLUDED.workspace_id
        WHERE lead_sync_events.status IN ('failed','no_workspace') RETURNING id`,
     [randomUUID(), wsId, platform, externalId],
@@ -26,14 +26,14 @@ async function claim(wsId: string | null, platform: string, externalId: string) 
   return rows.length > 0;
 }
 const mark = (platform: string, externalId: string, status: string, detail?: string) =>
-  query(`UPDATE lead_sync_events SET status=$1, detail=$2 WHERE platform=$3 AND external_id=$4`, [status, detail ?? null, platform, externalId]);
+  query(`UPDATE bf_lead_sync_events SET status=$1, detail=$2 WHERE platform=$3 AND external_id=$4`, [status, detail ?? null, platform, externalId]);
 
 // ---------- Meta ----------
 const GRAPH = () => `${process.env.META_GRAPH_BASE ?? "https://graph.facebook.com"}/v26.0`;
 
 export async function handleMetaLead(v: { leadgen_id: string; page_id: string; form_id?: string; ad_id?: string }) {
   let conn = await one<{ workspace_id: string; token_enc: string; token_plain?: string }>(
-    `SELECT workspace_id, token_enc FROM ad_connections WHERE platform='meta' AND page_id=$1 AND status='active' LIMIT 1`,
+    `SELECT workspace_id, token_enc FROM bf_ad_connections WHERE platform='meta' AND page_id=$1 AND status='active' LIMIT 1`,
     [v.page_id],
   );
   if (process.env.META_SYSTEM_USER_TOKEN && process.env.META_PAGE_ID === v.page_id)

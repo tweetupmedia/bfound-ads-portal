@@ -22,7 +22,7 @@ export interface ContentItem<T = unknown> {
 // ---------- brand kit ----------
 
 export async function getBrandKit(ws: Workspace): Promise<{ kit: BrandKit; saved: boolean }> {
-  const row = await one<{ data: BrandKit }>(`SELECT data FROM brand_kits WHERE workspace_id = $1`, [ws.id]);
+  const row = await one<{ data: BrandKit }>(`SELECT data FROM bf_brand_kits WHERE workspace_id = $1`, [ws.id]);
   if (row) return { kit: row.data, saved: true };
   // Not saved yet: prefill from the linked campaign brief, if any.
   const kit: BrandKit = {};
@@ -41,7 +41,7 @@ export async function getBrandKit(ws: Workspace): Promise<{ kit: BrandKit; saved
 
 export async function saveBrandKit(wsId: string, kit: BrandKit) {
   await query(
-    `INSERT INTO brand_kits (workspace_id, data, updated_at) VALUES ($1, $2, now())
+    `INSERT INTO bf_brand_kits (workspace_id, data, updated_at) VALUES ($1, $2, now())
      ON CONFLICT (workspace_id) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
     [wsId, JSON.stringify(kit)],
   );
@@ -51,7 +51,7 @@ export async function saveBrandKit(wsId: string, kit: BrandKit) {
 
 export async function listContent(wsId: string) {
   return query<Omit<ContentItem, "data">>(
-    `SELECT id, workspace_id, kind, title, status, input, created_at FROM content_items
+    `SELECT id, workspace_id, kind, title, status, input, created_at FROM bf_content_items
      WHERE workspace_id = $1 AND status <> 'archived' ORDER BY created_at DESC`,
     [wsId],
   );
@@ -59,11 +59,11 @@ export async function listContent(wsId: string) {
 
 export async function getContent(wsId: string, id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  return one<ContentItem>(`SELECT * FROM content_items WHERE id = $1 AND workspace_id = $2`, [id, wsId]);
+  return one<ContentItem>(`SELECT * FROM bf_content_items WHERE id = $1 AND workspace_id = $2`, [id, wsId]);
 }
 
 export async function setContentStatus(wsId: string, id: string, status: ContentItem["status"]) {
-  await query(`UPDATE content_items SET status = $1, updated_at = now() WHERE id = $2 AND workspace_id = $3`, [
+  await query(`UPDATE bf_content_items SET status = $1, updated_at = now() WHERE id = $2 AND workspace_id = $3`, [
     status,
     id,
     wsId,
@@ -163,7 +163,7 @@ export async function createContent(
   const data = await generateContent(ws, kind, input);
   const id = randomUUID();
   await query(
-    `INSERT INTO content_items (id, workspace_id, kind, title, input, data, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+    `INSERT INTO bf_content_items (id, workspace_id, kind, title, input, data, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
     [id, ws.id, kind, title.slice(0, 200), JSON.stringify(input), JSON.stringify(data), userId],
   );
   return id;

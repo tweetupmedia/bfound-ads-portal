@@ -48,7 +48,7 @@ export function isAgencyEmail(email: string): boolean {
 export async function createUser(email: string, name: string, password: string): Promise<User> {
   const id = randomUUID();
   const rows = await query<User>(
-    `INSERT INTO users (id, email, name, password_hash, is_agency) VALUES ($1, lower($2), $3, $4, $5)
+    `INSERT INTO bf_users (id, email, name, password_hash, is_agency) VALUES ($1, lower($2), $3, $4, $5)
      RETURNING id, email, name, is_agency`,
     [id, email.trim(), name.trim(), await hashPassword(password), true],
   );
@@ -57,7 +57,7 @@ export async function createUser(email: string, name: string, password: string):
 
 export async function findUserByEmail(email: string) {
   return one<User & { password_hash: string }>(
-    `SELECT id, email, name, is_agency, password_hash FROM users WHERE email = lower($1)`,
+    `SELECT id, email, name, is_agency, password_hash FROM bf_users WHERE email = lower($1)`,
     [email.trim()],
   );
 }
@@ -72,7 +72,7 @@ export async function checkLogin(email: string, password: string): Promise<User 
 export async function startSession(userId: string) {
   const token = randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + SESSION_DAYS * 86400_000);
-  await query(`INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)`, [
+  await query(`INSERT INTO bf_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)`, [
     sha(token),
     userId,
     expires.toISOString(),
@@ -89,7 +89,7 @@ export async function startSession(userId: string) {
 export async function endSession() {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
-  if (token) await query(`DELETE FROM sessions WHERE token_hash = $1`, [sha(token)]);
+  if (token) await query(`DELETE FROM bf_sessions WHERE token_hash = $1`, [sha(token)]);
   jar.delete(COOKIE);
 }
 
@@ -97,7 +97,7 @@ export async function currentUser(): Promise<User | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const u = await one<User & { agency_email?: boolean }>(
-    `SELECT u.id, u.email, u.name, u.is_agency FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.email, u.name, u.is_agency FROM bf_sessions s JOIN bf_users u ON u.id = s.user_id
      WHERE s.token_hash = $1 AND s.expires_at > now()`,
     [sha(token)],
   );

@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     const sub = await saveSubmission(data);
     // The latest brief drives the company's strategy, campaigns, content and advisor.
     const ws = await getCompanyWorkspace();
-    await query(`UPDATE workspaces SET intake_id = $1 WHERE id = $2`, [sub.id, ws.id]);
+    await query(`UPDATE bf_workspaces SET intake_id = $1 WHERE id = $2`, [sub.id, ws.id]);
     after(() => runStrategyEngine(sub.id));
     return Response.json({ id: sub.id }, { status: 201 });
   } catch (e) {
