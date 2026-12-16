@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getBlueprint, getSubmission } from "@/lib/store";
+import { requireUser } from "@/lib/auth";
 import BlueprintPoller from "@/components/BlueprintPoller";
 import RegenerateButton from "@/components/RegenerateButton";
 import type { Blueprint } from "@/lib/blueprint-schema";
 
-export const metadata: Metadata = { title: "Campaign blueprint | befound ads", robots: { index: false } };
+export const metadata: Metadata = { title: "Strategy | befound ads", robots: { index: false } };
 
 export default function BlueprintPage(props: PageProps<"/b/[id]">) {
   return (
@@ -285,32 +286,30 @@ function BlueprintBody({ bp }: { bp: Blueprint }) {
   );
 }
 
-async function BlueprintContent({ params, searchParams }: PageProps<"/b/[id]">) {
+async function BlueprintContent({ params }: PageProps<"/b/[id]">) {
+  await requireUser();
   const { id } = await params;
-  const { key } = await searchParams;
   const [sub, rec] = await Promise.all([getSubmission(id), getBlueprint(id)]);
   if (!sub) notFound();
-  const adminKey = process.env.ADMIN_KEY && key === process.env.ADMIN_KEY ? String(key) : null;
   const name = String(sub.data.businessName ?? "Your business");
 
   return (
     <div className="mx-auto max-w-5xl px-6 py-12">
-      <p className="text-sm font-semibold uppercase tracking-widest text-muted">Campaign blueprint</p>
+      <p className="text-sm font-semibold uppercase tracking-widest text-muted">Campaign strategy</p>
       <h1 className="mt-2 text-4xl font-bold tracking-tight md:text-5xl">{name}</h1>
       <p className="mt-2 text-muted">
         {String(sub.data.website ?? "")}
         {rec?.status === "ready" && ` · prepared ${new Date(rec.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}
       </p>
-      {adminKey && (
-        <div className="mt-4">
-          <RegenerateButton id={id} adminKey={adminKey} label={rec ? "Regenerate blueprint" : "Generate blueprint"} />
-        </div>
-      )}
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        <RegenerateButton id={id} label={rec ? "Regenerate strategy" : "Generate strategy"} />
+        <a href="/start" className="text-sm text-muted underline hover:text-ink">Write a new brief</a>
+      </div>
 
       {(!rec || rec.status === "generating") && (
         <div className="mt-10 rounded-2xl border border-line bg-white p-10 text-center">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-black/10 border-t-ink" />
-          <h2 className="mt-6 text-xl font-semibold">Building your blueprint</h2>
+          <h2 className="mt-6 text-xl font-semibold">Building the strategy</h2>
           <p className="mx-auto mt-2 max-w-md text-muted">
             We&apos;re reading your website and designing your campaigns. This usually takes one to three minutes, and
             this page updates on its own.
@@ -321,15 +320,14 @@ async function BlueprintContent({ params, searchParams }: PageProps<"/b/[id]">) 
 
       {rec?.status === "failed" && (
         <div className="mt-10 rounded-2xl border border-line bg-white p-10 text-center">
-          <h2 className="text-xl font-semibold">Your blueprint is being reviewed by our team</h2>
-          <p className="mx-auto mt-2 max-w-md text-muted">We&apos;ll email you as soon as it&apos;s ready.</p>
-          {adminKey && <p className="mt-4 text-sm text-red-600">Error: {rec.error}</p>}
+          <h2 className="text-xl font-semibold">The strategy couldn&apos;t be generated</h2>
+          <p className="mt-4 text-sm text-red-600">Error: {rec.error}</p>
         </div>
       )}
 
       {rec?.status === "ready" && rec.blueprint && (
         <>
-          {rec.scan && adminKey && (
+          {rec.scan && (
             <p className="mt-4 text-xs text-muted">
               Website pages read: {rec.scan.pages.length ? rec.scan.pages.map((p) => p.url).join(", ") : `none (${rec.scan.error})`}
             </p>

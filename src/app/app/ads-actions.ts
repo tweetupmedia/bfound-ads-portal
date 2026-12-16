@@ -33,6 +33,18 @@ export async function chooseAccountAction(wsId: string, platform: string, _s: Ac
   return { ok: "Saved" };
 }
 
+export async function enableLeadSyncAction(wsId: string): Promise<ActionState> {
+  const { ws } = await requireWorkspace(wsId);
+  const conn = await getConnection(ws.id, "meta");
+  if (!conn?.page_id) return { error: "Set META_PAGE_ID first." };
+  try {
+    await metaSubscribePageLeads(connectionToken(conn), conn.page_id);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  return { ok: "Lead sync is on. New lead form leads will arrive in Leads." };
+}
+
 export async function disconnectAction(wsId: string, platform: string) {
   const { ws } = await requireWorkspace(wsId);
   if (isPlatform(platform)) await disconnect(ws.id, platform);
@@ -43,7 +55,7 @@ export async function launchAction(wsId: string, platform: string, _s: ActionSta
   const { user, ws } = await requireWorkspace(wsId);
   if (!isPlatform(platform)) return { error: "Unknown platform" };
   if (f.get("confirm") !== "on") return { error: "Tick the box to confirm you've reviewed the plan." };
-  if (!ws.intake_id) return { error: "Link a brief to this client first." };
+  if (!ws.intake_id) return { error: "Write the strategy brief first." };
   const rec = await getBlueprint(ws.intake_id);
   if (!rec?.blueprint) return { error: "The campaign blueprint isn't ready yet." };
   const conn = await getConnection(ws.id, platform);

@@ -94,12 +94,8 @@ export async function listWorkspaces(user: User) {
 export async function requireWorkspace(wsId: string): Promise<{ user: User; ws: Workspace }> {
   const user = await requireUser();
   if (!/^[0-9a-f-]{36}$/i.test(wsId)) notFound();
-  const ws = user.is_agency
-    ? await one<Workspace>(`SELECT * FROM workspaces WHERE id = $1`, [wsId])
-    : await one<Workspace>(
-        `SELECT w.* FROM workspaces w JOIN memberships m ON m.workspace_id = w.id WHERE w.id = $1 AND m.user_id = $2`,
-        [wsId, user.id],
-      );
+  // Internal tool: every signed-in team member can use the company workspace.
+  const ws = await one<Workspace>(`SELECT * FROM workspaces WHERE id = $1`, [wsId]);
   if (!ws) notFound();
   return { user, ws };
 }

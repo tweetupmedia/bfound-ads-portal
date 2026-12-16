@@ -31,7 +31,7 @@ export const AdvisorSchema = z.object({
   ),
   budget: z.object({ recommendation: z.string(), googlePercent: z.number().int(), metaPercent: z.number().int() }),
   contentIdeas: z.array(z.string()).describe("Posts or ad angles to make next"),
-  questions: z.array(z.string()).describe("What the team should find out from the client to advise better"),
+  questions: z.array(z.string()).describe("What the team should find out or measure to advise better"),
 });
 export type AdvisorReport = z.infer<typeof AdvisorSchema>;
 
@@ -93,10 +93,10 @@ async function prompt(ws: Workspace, s: Snapshot) {
   lines.push("</client>");
   return `${lines.join("\n")}
 
-Review this client's performance marketing and write an improvement plan for the next 30 days. Compare results with the targets. Base every problem on the numbers above, and say "No data" rather than guessing when something isn't measured. Order actions by impact. If ad accounts or tracking aren't set up yet, the most useful advice is about getting ready to launch well.`;
+Review this business's performance marketing and write an improvement plan for the next 30 days. Compare results with the targets. Base every problem on the numbers above, and say "No data" rather than guessing when something isn't measured. Order actions by impact. If ad accounts or tracking aren't set up yet, the most useful advice is about getting ready to launch well.`;
 }
 
-const SYSTEM = `You are the senior strategist at befound, a performance marketing agency running Google Ads and Meta Ads for lead generation and sales. You advise clients plainly and specifically: name the campaign, the number and the change. You never invent data.`;
+const SYSTEM = `You are the senior performance marketing strategist on this company's in-house team, running its own Google Ads and Meta Ads for lead generation and sales. You advise plainly and specifically: name the campaign, the number and the change. You never invent data.`;
 
 export async function generateAdvice(ws: Workspace, userId: string) {
   const snapshot = await takeSnapshot(ws);

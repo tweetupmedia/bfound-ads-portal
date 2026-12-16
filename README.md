@@ -1,29 +1,27 @@
-# befound ads portal
+# befound ads (internal)
 
-Client-facing portal for **ads.befoundglobal.com**. A client fills in a guided campaign brief; the befound team reviews it and (in later steps) the portal turns it into Google Ads and Meta Ads campaigns.
+befound's internal tool at **ads.befoundglobal.com** for running the company's own Google Ads and Meta Ads: strategy, leads CRM, content studio, campaign launches, results and an advisor. Team login only, hidden from search engines. Everything lives in one company workspace (name from `COMPANY_NAME`).
 
 ## Roadmap
-1. **Portal and intake** (this release): landing page, 5-step brief wizard with autosave, validation, team view of briefs.
+1. **Strategy brief**: 5-step brief wizard with autosave and validation.
 2. **Strategy engine** (done): website scan + brief → campaign blueprint (Google and Meta) with Claude, generated automatically after each brief.
-3. **Workspaces + leads CRM** (done): logins per company, agency view, lead pipeline, notes, lead capture link.
+3. **Leads CRM** (done): team logins, lead pipeline, notes, lead capture link.
 4. **Content studio** (done): brand kit, Instagram/Facebook profile audit, ad creatives (Meta + Google copy, visual briefs, image prompts, reel scripts), organic content calendar, library with approval.
-5. **Campaign manager** (done, needs API keys): connect Google Ads and Meta by OAuth, launch plan built from the blueprint with pre-flight checks, push campaigns **paused** after a confirm step, 30-day results with CPL, launch history. Meta and Google lead form leads sync into the CRM.
+5. **Campaign manager** (done, needs API keys): the company's Google Ads and Meta accounts (set in Vercel, or Connect once), launch plan built from the blueprint with pre-flight checks, push campaigns **paused** after a confirm step, 30-day results with CPL, launch history. Meta and Google lead form leads sync into the CRM.
 6. **Advisor** (done): reads brief, targets, CRM pipeline, ad results and content, and writes a 30-day improvement plan.
 
 ## Pages
-- `/` landing page
-- `/start` campaign brief wizard (fields defined in `src/lib/intake.ts`)
-- `/admin?key=ADMIN_KEY` team view of submitted briefs, with blueprint links and regenerate
-- `/b/<id>` client-facing campaign blueprint (add `?key=ADMIN_KEY` for team controls)
-- `GET /api/blueprint/<id>` blueprint status; `POST` with `x-admin-key` header regenerates
-- `POST /api/intake` validates and stores a brief
+- `/` goes to `/app`, which opens the company workspace (log in first)
+- `/start` strategy brief (fields in `src/lib/intake.ts`); submitting it becomes the company's current strategy
+- `/b/<id>` the generated campaign strategy, with regenerate
+- `GET /api/blueprint/<id>` status; `POST` regenerates (logged-in team only)
+- `POST /api/intake` stores a brief (logged-in team only)
 
 ## CRM pages
-- `/signup`, `/login`
-- `/app` workspaces (agency users see every client)
+- `/signup` (team emails only), `/login`
 - `/app/<workspace>/leads` board and list, filters, add lead
 - `/app/<workspace>/leads/<lead>` details, stage, notes timeline
-- `/app/<workspace>/settings` capture link, HTML form snippet, people with access
+- `/app/<workspace>/settings` capture link, HTML form snippet, Google lead form webhook, team list
 - `/app/<workspace>/content` content studio; `/content/brand` brand kit; `/content/<item>` generated item
 - `POST /api/capture/<ingest token>` public lead capture (JSON or form post; `_redirect`, `_gotcha` honeypot)
 
@@ -44,19 +42,22 @@ Code: `src/lib/ads/google.ts`, `meta.ts` (API clients), `plan.ts` (blueprint to 
 | Variable | Needed for | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | everything | Postgres (Neon via the Vercel Marketplace). Without it, local dev uses PGlite in `.data/`. Tables are created automatically. |
-| `BLOB_READ_WRITE_TOKEN` | briefs | Vercel Blob store (private). Set automatically when a Blob store is connected. |
-| `ADMIN_KEY` | team view | Secret for `/admin`. |
-| `AGENCY_EMAILS` | team access | Comma-separated befound staff emails; they see every client. |
-| `ANTHROPIC_API_KEY` | blueprint, content, advisor | Claude API key (model `claude-opus-5-5`). |
-| `APP_URL` | ad sign-in | Public base URL, e.g. `https://ads.befoundglobal.com`. Used for OAuth redirect URLs. |
-| `TOKEN_ENCRYPTION_KEY` | ad sign-in | Random string, 32+ characters. Encrypts ad platform tokens and signs OAuth state. Generate with `openssl rand -base64 48`. |
-| `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` | Google Ads | OAuth client (Google Cloud console, Web application). Redirect URI: `APP_URL/api/oauth/google/callback`. |
-| `GOOGLE_ADS_DEVELOPER_TOKEN` | Google Ads | From the Google Ads manager account, API Center. Needs Basic access to work on real accounts. |
-| `GOOGLE_ADS_LOGIN_CUSTOMER_ID` | Google Ads (optional) | befound's manager account ID, when client accounts are linked under it. |
-| `META_APP_ID`, `META_APP_SECRET` | Meta | Meta app (Business type) with Marketing API and Facebook Login for Business. Redirect URI: `APP_URL/api/oauth/meta/callback`. Needs app review for `ads_management`, `ads_read`, `business_management`, `pages_show_list`, `pages_read_engagement`, `pages_manage_ads`, `leads_retrieval`. |
-| `META_WEBHOOK_VERIFY_TOKEN` | Meta lead sync | Any random string; enter the same one in the Meta app's Webhooks settings (Page object, `leadgen` field, callback `APP_URL/api/webhooks/meta`). |
+| `BLOB_READ_WRITE_TOKEN` | strategy briefs | Vercel Blob store (private). Set automatically when a Blob store is connected. |
+| `TEAM_EMAILS` | login | Comma-separated emails allowed to sign up and log in. Removing an email locks that person out. If empty, only the first account can be created. (`AGENCY_EMAILS` still works as the old name.) |
+| `COMPANY_NAME`, `COMPANY_WEBSITE` | workspace | The company the tool runs ads for, shown everywhere. |
+| `ANTHROPIC_API_KEY` | strategy, content, advisor | Claude API key (model `claude-opus-5-5`). |
+| `APP_URL` | sign-in links, webhooks | `https://ads.befoundglobal.com` |
+| `TOKEN_ENCRYPTION_KEY` | Google sign-in | Random string, 32+ characters (`openssl rand -base64 48`). Encrypts stored tokens and signs sign-in links. |
+| `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` | Google Ads | OAuth client from Google Cloud console (Web application, redirect `APP_URL/api/oauth/google/callback`). |
+| `GOOGLE_ADS_DEVELOPER_TOKEN` | Google Ads | Google Ads manager account > Tools > API Center. Apply for Basic access. |
+| `GOOGLE_ADS_LOGIN_CUSTOMER_ID` | Google Ads (optional) | Manager account ID, if the ad account sits under one. |
+| `GOOGLE_ADS_CUSTOMER_ID` + `GOOGLE_ADS_REFRESH_TOKEN` | Google Ads (optional) | Pin the company's account in settings instead of clicking Connect. Without them, click Connect on the Campaigns page once. Optional: `GOOGLE_ADS_ACCOUNT_NAME`, `GOOGLE_ADS_CURRENCY`. |
+| `META_SYSTEM_USER_TOKEN` | Meta | Business Settings > Users > System users > Generate token (permissions `ads_management`, `ads_read`, `business_management`, `pages_show_list`, `pages_read_engagement`, `pages_manage_ads`, `leads_retrieval`). Assign the ad account and Page to the system user. Own assets don't need Meta app review. |
+| `META_AD_ACCOUNT_ID`, `META_PAGE_ID` | Meta | The company's ad account (`act_...`) and Facebook Page. Optional: `META_AD_ACCOUNT_NAME`, `META_PAGE_NAME`, `META_CURRENCY`. |
+| `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN` | Meta lead sync | App secret checks webhook signatures; the verify token is any string you also enter in the app's Webhooks settings (Page, `leadgen`, callback `APP_URL/api/webhooks/meta`). |
+| `META_APP_ID` | Meta (optional) | Only for the sign-in flow, if you don't use a System User token. |
 
-Until the Google or Meta keys are set, the Campaigns page shows "not switched on yet" for that platform and everything else works.
+Until the Google or Meta values are set, the Campaigns page shows "not switched on yet" for that platform and everything else works.
 
 For testing against stand-in servers, `GOOGLE_ADS_API_BASE`, `GOOGLE_OAUTH_AUTH_URL`, `GOOGLE_OAUTH_TOKEN_URL`, `META_GRAPH_BASE` and `META_DIALOG_BASE` override the API hosts.
 
@@ -65,3 +66,6 @@ For testing against stand-in servers, `GOOGLE_ADS_API_BASE`, `GOOGLE_OAUTH_AUTH_
 npm install
 npm run dev
 ```
+
+## Internal tool (since 2026-12-16)
+Changed from a client-facing product to befound's own tool: no public landing page or sign-up, team emails only, one company workspace, search engines blocked (`robots.txt` and `noindex`). The public lead capture endpoint and the ad platform webhooks stay public because websites and Meta/Google call them.

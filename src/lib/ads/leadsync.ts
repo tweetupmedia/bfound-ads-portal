@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { one, query } from "../db";
 import { createLead } from "../crm";
 import { decrypt } from "../secrets";
+import { getCompanyWorkspace } from "../company";
 
 type Fields = Record<string, string>;
 
@@ -31,16 +32,18 @@ const mark = (platform: string, externalId: string, status: string, detail?: str
 const GRAPH = () => `${process.env.META_GRAPH_BASE ?? "https://graph.facebook.com"}/v26.0`;
 
 export async function handleMetaLead(v: { leadgen_id: string; page_id: string; form_id?: string; ad_id?: string }) {
-  const conn = await one<{ workspace_id: string; token_enc: string }>(
+  let conn = await one<{ workspace_id: string; token_enc: string; token_plain?: string }>(
     `SELECT workspace_id, token_enc FROM ad_connections WHERE platform='meta' AND page_id=$1 AND status='active' LIMIT 1`,
     [v.page_id],
   );
+  if (process.env.META_SYSTEM_USER_TOKEN && process.env.META_PAGE_ID === v.page_id)
+    conn = { workspace_id: (await getCompanyWorkspace()).id, token_enc: "", token_plain: process.env.META_SYSTEM_USER_TOKEN };
   if (!(await claim(conn?.workspace_id ?? null, "meta", v.leadgen_id))) return "duplicate";
   if (!conn) return mark("meta", v.leadgen_id, "no_workspace", `No client uses page ${v.page_id}`).then(() => "no_workspace");
   try {
     const u = new URL(`${GRAPH()}/${v.leadgen_id}`);
     u.searchParams.set("fields", "field_data,campaign_name,ad_name,created_time");
-    u.searchParams.set("access_token", decrypt(conn.token_enc));
+    u.searchParams.set("access_token", conn.token_plain ?? decrypt(conn.token_enc));
     const r = await fetch(u);
     const j = (await r.json()) as { field_data?: { name: string; values: string[] }[]; campaign_name?: string; ad_name?: string; error?: { message: string } };
     if (!r.ok || j.error) throw new Error(j.error?.message ?? `Meta ${r.status}`);

@@ -171,15 +171,14 @@ export default function IntakeWizard() {
         </div>
         <h1 className="mt-6 text-2xl font-bold text-ink">Brief received</h1>
         <p className="mx-auto mt-3 max-w-md text-muted">
-          Thanks{data.contactName ? `, ${String(data.contactName).split(" ")[0]}` : ""}. We&apos;re scanning{" "}
-          {display(data.website) || "your website"} and building your campaign blueprint. It takes a few minutes, and we&apos;ll also email{" "}
-          {display(data.contactEmail)} when it&apos;s ready.
+          Scanning {display(data.website) || "the website"} and building the campaign strategy. It takes a few minutes.
+          Campaigns, content and the advisor will all use this brief.
         </p>
         <a
           href={`/b/${doneId}`}
           className="mt-8 inline-block rounded-full bg-ink px-7 py-3 font-semibold text-white hover:bg-black"
         >
-          Watch your blueprint being built
+          Watch the strategy being built
         </a>
         <p className="mt-6 font-mono text-xs text-muted">Reference: {doneId.slice(0, 8).toUpperCase()}</p>
       </div>
@@ -236,7 +235,7 @@ export default function IntakeWizard() {
         ) : (
           <>
             <h1 className="text-2xl font-bold text-ink">Review your brief</h1>
-            <p className="mt-1 text-muted">Check everything looks right, then send it to the befound team.</p>
+            <p className="mt-1 text-muted">Check everything looks right, then generate the strategy.</p>
             <div className="mt-6 space-y-6">
               {STEPS.map((s, i) => (
                 <section key={s.id} className="rounded-xl border border-line p-4">

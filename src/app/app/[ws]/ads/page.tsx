@@ -8,13 +8,14 @@ import { googleConfigured } from "@/lib/ads/google";
 import { metaConfigured } from "@/lib/ads/meta";
 import { buildGooglePlan, buildMetaPlan, type PlanIssue } from "@/lib/ads/plan";
 import { googlePerformance, metaPerformance, type PerfRow } from "@/lib/ads/launch";
-import { chooseAccountAction, disconnectAction, launchAction } from "../../ads-actions";
+import { chooseAccountAction, disconnectAction, enableLeadSyncAction, launchAction } from "../../ads-actions";
 import ActionForm from "@/components/ActionForm";
 import { Card, Field, fmtDate, inputCls } from "@/components/ui";
 
 export const maxDuration = 120;
 
 const LABEL: Record<Platform, string> = { google: "Google Ads", meta: "Meta (Facebook and Instagram)" };
+const company = () => process.env.COMPANY_NAME?.trim() || "befound";
 
 function Issues({ issues }: { issues: PlanIssue[] }) {
   if (!issues.length) return null;
@@ -36,7 +37,7 @@ function ConnectionCard({ wsId, platform, conn, configured }: { wsId: string; pl
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="font-semibold">{LABEL[platform]}</h2>
-          {!configured && <p className="mt-1 text-sm text-muted">Not switched on yet. The befound team needs to add the {platform === "google" ? "Google Ads API" : "Meta app"} keys.</p>}
+          {!configured && <p className="mt-1 text-sm text-muted">Not switched on yet. Add the {platform === "google" ? "Google Ads API" : "Meta"} keys in Vercel (see the README).</p>}
           {configured && !conn && <p className="mt-1 text-sm text-muted">Not connected.</p>}
           {conn?.status === "active" && (
             <p className="mt-1 text-sm">
@@ -45,7 +46,8 @@ function ConnectionCard({ wsId, platform, conn, configured }: { wsId: string; pl
             </p>
           )}
         </div>
-        {configured && (
+        {conn?.fromEnv && <span className="shrink-0 text-xs text-muted">Set in Vercel</span>}
+        {configured && !conn?.fromEnv && (
           <div className="flex shrink-0 gap-3 text-sm">
             <a href={`/api/oauth/${platform}/start?ws=${wsId}`} className="rounded-full bg-ink px-4 py-1.5 font-semibold text-white hover:bg-black">
               {conn ? "Reconnect" : "Connect"}
@@ -58,7 +60,10 @@ function ConnectionCard({ wsId, platform, conn, configured }: { wsId: string; pl
           </div>
         )}
       </div>
-      {conn && (conn.status === "choose_account" || conn.status === "active") && (
+      {conn?.fromEnv && platform === "meta" && conn.page_id && (
+        <ActionForm action={enableLeadSyncAction.bind(null, wsId)} submitLabel="Turn on lead form sync" pendingLabel="Connecting…" className="mt-2" />
+      )}
+      {conn && !conn.fromEnv && (conn.status === "choose_account" || conn.status === "active") && (
         <ActionForm action={chooseAccountAction.bind(null, wsId, platform)} submitLabel={conn.status === "active" ? "Change account" : "Use this account"} className="mt-4 grid gap-3 sm:grid-cols-2">
           <Field label="Ad account">
             <select name="account" defaultValue={conn.account_id ?? ""} className={inputCls} required>
@@ -160,7 +165,7 @@ async function AdsContent({ params, searchParams }: { params: PageProps<"/app/[w
   return (
     <div className="mx-auto max-w-5xl px-6 py-10">
       <h1 className="text-4xl font-bold lowercase tracking-tight">campaigns.</h1>
-      <p className="mt-2 text-muted">Connect ad accounts, review what will be built, and push it. Everything is created paused, so nothing spends until you switch it on.</p>
+      <p className="mt-2 text-muted">{company()}&apos;s Google and Meta ad accounts. Review what will be built and push it. Everything is created paused, so nothing spends until you switch it on.</p>
       {err && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{err === "not_configured" ? "That platform isn't switched on yet." : `Connection failed: ${err}`}</p>}
       {typeof sp.connected === "string" && <p className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">Connected. Pick which ad account to use.</p>}
 
@@ -170,7 +175,7 @@ async function AdsContent({ params, searchParams }: { params: PageProps<"/app/[w
       </div>
 
       <h2 className="mt-10 text-2xl font-bold lowercase">launch plan.</h2>
-      {!ws.intake_id && <p className="mt-2 text-sm text-muted">No brief is linked to this client yet, so there&apos;s nothing to launch.</p>}
+      {!ws.intake_id && <p className="mt-2 text-sm text-muted">No strategy yet. <Link className="underline" href="/start">Write the brief</Link> to get a launch plan.</p>}
       {ws.intake_id && !bp && <p className="mt-2 text-sm text-muted">The blueprint is {rec?.status === "failed" ? "not available (generation failed)" : "still being written"}. <Link className="underline" href={`/b/${ws.intake_id}`}>Open it</Link>.</p>}
 
       {gPlan && (

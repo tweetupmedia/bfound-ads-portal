@@ -12,7 +12,8 @@ const SCOPES = [
   "leads_retrieval",
 ];
 
-export const metaConfigured = () => Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET);
+export const metaConfigured = () =>
+  Boolean((process.env.META_APP_ID && process.env.META_APP_SECRET) || (process.env.META_SYSTEM_USER_TOKEN && process.env.META_AD_ACCOUNT_ID));
 
 export class MetaError extends Error {}
 

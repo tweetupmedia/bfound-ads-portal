@@ -23,14 +23,6 @@ export default function AuthForm({
             Your name
             <input name="name" defaultValue={state?.values?.name} required className={`${input} mt-1`} autoComplete="name" />
           </label>
-          <label className="block text-sm font-medium">
-            Company name
-            <input name="company" defaultValue={state?.values?.company} className={`${input} mt-1`} autoComplete="organization" />
-          </label>
-          <label className="block text-sm font-medium">
-            Company website
-            <input name="website" defaultValue={state?.values?.website} className={`${input} mt-1`} placeholder="example.com" />
-          </label>
         </>
       )}
       <label className="block text-sm font-medium">

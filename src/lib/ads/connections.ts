@@ -22,6 +22,28 @@ export interface Connection {
     pages?: { id: string; name: string }[];
   };
   created_at: string;
+  /** Set when the account comes from environment variables (befound's own accounts) rather than a sign-in. */
+  fromEnv?: boolean;
+  token_plain?: string;
+}
+
+/**
+ * befound's own accounts can be set once in Vercel instead of signing in:
+ * Google: GOOGLE_ADS_REFRESH_TOKEN + GOOGLE_ADS_CUSTOMER_ID (plus the client ID/secret/developer token).
+ * Meta: META_SYSTEM_USER_TOKEN + META_AD_ACCOUNT_ID (+ META_PAGE_ID for lead ads), from Business Settings > System users.
+ */
+export function envConnection(platform: Platform, wsId: string): Connection | null {
+  const e = process.env;
+  const base = { id: `env-${platform}`, workspace_id: wsId, status: "active" as const, token_enc: "", token_expires_at: null, choices: {}, created_at: "", fromEnv: true };
+  if (platform === "google" && e.GOOGLE_ADS_REFRESH_TOKEN && e.GOOGLE_ADS_CUSTOMER_ID) {
+    const id = e.GOOGLE_ADS_CUSTOMER_ID.replace(/-/g, "");
+    return { ...base, platform, token_plain: e.GOOGLE_ADS_REFRESH_TOKEN, account_id: id, account_name: e.GOOGLE_ADS_ACCOUNT_NAME || `Google Ads ${id}`, currency: e.GOOGLE_ADS_CURRENCY || null, page_id: null, page_name: null };
+  }
+  if (platform === "meta" && e.META_SYSTEM_USER_TOKEN && e.META_AD_ACCOUNT_ID) {
+    const id = e.META_AD_ACCOUNT_ID.replace(/^act_/, "");
+    return { ...base, platform, token_plain: e.META_SYSTEM_USER_TOKEN, account_id: id, account_name: e.META_AD_ACCOUNT_NAME || `Meta ad account ${id}`, currency: e.META_CURRENCY || "USD", page_id: e.META_PAGE_ID || null, page_name: e.META_PAGE_NAME || (e.META_PAGE_ID ? `Page ${e.META_PAGE_ID}` : null) };
+  }
+  return null;
 }
 
 export async function saveConnectionToken(
@@ -43,11 +65,14 @@ export async function saveConnectionToken(
 }
 
 export async function listConnections(wsId: string) {
-  return query<Connection>(`SELECT * FROM ad_connections WHERE workspace_id = $1`, [wsId]);
+  const rows = await query<Connection>(`SELECT * FROM ad_connections WHERE workspace_id = $1`, [wsId]);
+  return (["google", "meta"] as const)
+    .map((p) => envConnection(p, wsId) ?? rows.find((r) => r.platform === p))
+    .filter((c): c is Connection => Boolean(c));
 }
 
 export async function getConnection(wsId: string, platform: Platform) {
-  return one<Connection>(`SELECT * FROM ad_connections WHERE workspace_id = $1 AND platform = $2`, [wsId, platform]);
+  return envConnection(platform, wsId) ?? one<Connection>(`SELECT * FROM ad_connections WHERE workspace_id = $1 AND platform = $2`, [wsId, platform]);
 }
 
 export async function chooseAccount(wsId: string, platform: Platform, accountId: string, pageId: string | null) {
@@ -67,7 +92,7 @@ export async function disconnect(wsId: string, platform: Platform) {
   await query(`DELETE FROM ad_connections WHERE workspace_id = $1 AND platform = $2`, [wsId, platform]);
 }
 
-export const connectionToken = (c: Connection) => decrypt(c.token_enc);
+export const connectionToken = (c: Connection) => c.token_plain ?? decrypt(c.token_enc);
 
 export async function recordLaunch(wsId: string, platform: Platform, status: string, summary: unknown, userId: string) {
   await query(`INSERT INTO launches (id, workspace_id, platform, status, summary, created_by) VALUES ($1,$2,$3,$4,$5,$6)`, [

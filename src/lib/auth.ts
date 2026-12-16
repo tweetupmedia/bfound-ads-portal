@@ -30,8 +30,15 @@ async function verifyPassword(pw: string, stored: string): Promise<boolean> {
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
+/** Team members allowed in (TEAM_EMAILS, or the older AGENCY_EMAILS name). Empty = anyone with an account. */
+export const teamEmails = () =>
+  (process.env.TEAM_EMAILS ?? process.env.AGENCY_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
 export function isAgencyEmail(email: string): boolean {
-  return (process.env.AGENCY_EMAILS ?? "")
+  return (process.env.TEAM_EMAILS ?? process.env.AGENCY_EMAILS ?? "")
     .split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean)
@@ -43,7 +50,7 @@ export async function createUser(email: string, name: string, password: string):
   const rows = await query<User>(
     `INSERT INTO users (id, email, name, password_hash, is_agency) VALUES ($1, lower($2), $3, $4, $5)
      RETURNING id, email, name, is_agency`,
-    [id, email.trim(), name.trim(), await hashPassword(password), isAgencyEmail(email.trim())],
+    [id, email.trim(), name.trim(), await hashPassword(password), true],
   );
   return rows[0];
 }
@@ -95,8 +102,10 @@ export async function currentUser(): Promise<User | null> {
     [sha(token)],
   );
   if (!u) return null;
-  // Agency access follows AGENCY_EMAILS, so it can be granted or removed without a database edit.
-  return { ...u, is_agency: u.is_agency || isAgencyEmail(u.email) };
+  // Internal tool: access follows TEAM_EMAILS, so removing an email there locks that person out.
+  const team = teamEmails();
+  if (team.length && !team.includes(u.email.toLowerCase())) return null;
+  return { ...u, is_agency: true };
 }
 
 export async function requireUser(): Promise<User> {

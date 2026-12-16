@@ -1,13 +1,14 @@
 import { headers } from "next/headers";
-import { listMembers, requireWorkspace } from "@/lib/crm";
-import { addMemberAction } from "../../actions";
-import ActionForm from "@/components/ActionForm";
-import { Card, Field, inputCls } from "@/components/ui";
+import { requireWorkspace } from "@/lib/crm";
+import { teamEmails } from "@/lib/auth";
+import { query } from "@/lib/db";
+import { Card } from "@/components/ui";
 
 export default async function SettingsPage({ params }: PageProps<"/app/[ws]/settings">) {
   const { ws: wsId } = await params;
   const { ws } = await requireWorkspace(wsId);
-  const members = await listMembers(ws.id);
+  const users = await query<{ name: string; email: string }>(`SELECT name, email FROM users ORDER BY name`);
+  const team = teamEmails();
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   const captureUrl = `${origin}/api/capture/${ws.ingest_token}`;
@@ -59,19 +60,24 @@ export default async function SettingsPage({ params }: PageProps<"/app/[ws]/sett
       </Card>
 
       <Card className="mt-6">
-        <h2 className="font-semibold">People with access</h2>
+        <h2 className="font-semibold">Team</h2>
         <ul className="mt-3 divide-y divide-line text-sm">
-          {members.map((m) => (
-            <li key={m.id} className="flex justify-between py-2">
+          {users.map((m) => (
+            <li key={m.email} className="flex justify-between py-2">
               <span>{m.name} <span className="text-muted">· {m.email}</span></span>
-              <span className="text-muted">{m.role}</span>
+              <span className="text-muted">{team.length && !team.includes(m.email) ? "no access" : "team"}</span>
             </li>
           ))}
-          {members.length === 0 && <li className="py-2 text-muted">Only the befound team so far.</li>}
         </ul>
-        <ActionForm action={addMemberAction.bind(null, ws.id)} submitLabel="Add person" resetOnSuccess className="mt-4">
-          <Field label="Their account email"><input name="email" type="email" required className={`${inputCls} max-w-sm`} /></Field>
-        </ActionForm>
+        <p className="mt-3 text-sm text-muted">
+          To add or remove someone, edit <code>TEAM_EMAILS</code> in Vercel. People on that list can sign up at /signup.
+        </p>
+      </Card>
+
+      <Card className="mt-6">
+        <h2 className="font-semibold">Company</h2>
+        <p className="mt-1 text-sm">{ws.name}{ws.website && <span className="text-muted"> · {ws.website}</span>}</p>
+        <p className="mt-1 text-sm text-muted">Set with <code>COMPANY_NAME</code> and <code>COMPANY_WEBSITE</code> in Vercel.</p>
       </Card>
     </div>
   );

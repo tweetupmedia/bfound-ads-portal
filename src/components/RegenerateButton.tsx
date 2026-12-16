@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function RegenerateButton({ id, adminKey, label = "Regenerate blueprint" }: { id: string; adminKey: string; label?: string }) {
+export default function RegenerateButton({ id, label = "Regenerate blueprint" }: { id: string; label?: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -16,7 +16,7 @@ export default function RegenerateButton({ id, adminKey, label = "Regenerate blu
           setBusy(true);
           setError(null);
           try {
-            const r = await fetch(`/api/blueprint/${id}`, { method: "POST", headers: { "x-admin-key": adminKey } });
+            const r = await fetch(`/api/blueprint/${id}`, { method: "POST" });
             const body = await r.json();
             if (!r.ok) setError(body.error ?? "Failed");
             router.refresh();
