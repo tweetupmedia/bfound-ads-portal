@@ -21,8 +21,8 @@ function setupChecks() {
     { name: "Meta lead form webhook", ok: has("META_APP_SECRET", "META_WEBHOOK_VERIFY_TOKEN"), need: "META_APP_SECRET, META_WEBHOOK_VERIFY_TOKEN" },
     {
       name: "Google Ads account",
-      ok: has("GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_DEVELOPER_TOKEN"),
-      need: "GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET, GOOGLE_ADS_DEVELOPER_TOKEN",
+      ok: has("GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET"),
+      need: "GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET",
     },
   ];
 }

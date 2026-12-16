@@ -6,7 +6,9 @@ const OAUTH_TOKEN = () => process.env.GOOGLE_OAUTH_TOKEN_URL ?? "https://oauth2.
 const SCOPE = "https://www.googleapis.com/auth/adwords";
 
 export const googleConfigured = () =>
-  Boolean(process.env.GOOGLE_ADS_CLIENT_ID && process.env.GOOGLE_ADS_CLIENT_SECRET && process.env.GOOGLE_ADS_DEVELOPER_TOKEN);
+  // Since September 2026, API access comes from the Google Cloud project behind the OAuth client;
+  // a developer token is optional and ignored by Google, so it is no longer required.
+  Boolean(process.env.GOOGLE_ADS_CLIENT_ID && process.env.GOOGLE_ADS_CLIENT_SECRET);
 
 export class GoogleAdsError extends Error {}
 
@@ -56,15 +58,20 @@ async function accessToken(refreshToken: string): Promise<string> {
 async function call<T>(refreshToken: string, method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {
     authorization: `Bearer ${await accessToken(refreshToken)}`,
-    "developer-token": process.env.GOOGLE_ADS_DEVELOPER_TOKEN!,
     "content-type": "application/json",
   };
+  if (process.env.GOOGLE_ADS_DEVELOPER_TOKEN) headers["developer-token"] = process.env.GOOGLE_ADS_DEVELOPER_TOKEN;
   if (process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID) headers["login-customer-id"] = process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID.replace(/-/g, "");
   const r = await fetch(`${ADS_BASE()}/${API_VERSION}/${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
   const text = await r.text();
   const j = text ? JSON.parse(text) : {};
   if (!r.ok) {
     const detail = j?.error?.details?.[0]?.errors?.map((e: { message: string }) => e.message).join("; ");
+    const raw = JSON.stringify(j);
+    if (raw.includes("CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION"))
+      throw new GoogleAdsError(
+        "Your Google Cloud project only has test access to the Google Ads API. In Cloud Console, open the Google Ads API overview page and apply for Basic access.",
+      );
     throw new GoogleAdsError(detail || j?.error?.message || `Google Ads API error ${r.status}`);
   }
   return j as T;

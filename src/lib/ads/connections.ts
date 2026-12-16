@@ -29,7 +29,7 @@ export interface Connection {
 
 /**
  * befound's own accounts can be set once in Vercel instead of signing in:
- * Google: GOOGLE_ADS_REFRESH_TOKEN + GOOGLE_ADS_CUSTOMER_ID (plus the client ID/secret/developer token).
+ * Google: GOOGLE_ADS_REFRESH_TOKEN + GOOGLE_ADS_CUSTOMER_ID (plus the OAuth client ID and secret).
  * Meta: META_SYSTEM_USER_TOKEN + META_AD_ACCOUNT_ID (+ META_PAGE_ID for lead ads), from Business Settings > System users.
  */
 export function envConnection(platform: Platform, wsId: string): Connection | null {

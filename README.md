@@ -49,7 +49,7 @@ Code: `src/lib/ads/google.ts`, `meta.ts` (API clients), `plan.ts` (blueprint to 
 | `APP_URL` | sign-in links, webhooks | `https://ads.befoundglobal.com` |
 | `TOKEN_ENCRYPTION_KEY` | Google sign-in | Random string, 32+ characters (`openssl rand -base64 48`). Encrypts stored tokens and signs sign-in links. |
 | `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET` | Google Ads | OAuth client from Google Cloud console (Web application, redirect `APP_URL/api/oauth/google/callback`). |
-| `GOOGLE_ADS_DEVELOPER_TOKEN` | Google Ads | Google Ads manager account > Tools > API Center. Apply for Basic access. |
+| `GOOGLE_ADS_DEVELOPER_TOKEN` | Google Ads | Optional. Since Sept 2026 access comes from the Cloud project of the OAuth client (enable the Google Ads API there and apply for Basic access on its overview page). |
 | `GOOGLE_ADS_LOGIN_CUSTOMER_ID` | Google Ads (optional) | Manager account ID, if the ad account sits under one. |
 | `GOOGLE_ADS_CUSTOMER_ID` + `GOOGLE_ADS_REFRESH_TOKEN` | Google Ads (optional) | Pin the company's account in settings instead of clicking Connect. Without them, click Connect on the Campaigns page once. Optional: `GOOGLE_ADS_ACCOUNT_NAME`, `GOOGLE_ADS_CURRENCY`. |
 | `META_SYSTEM_USER_TOKEN` | Meta | Business Settings > Users > System users > Generate token (permissions `ads_management`, `ads_read`, `business_management`, `pages_show_list`, `pages_read_engagement`, `pages_manage_ads`, `leads_retrieval`). Assign the ad account and Page to the system user. Own assets don't need Meta app review. |
