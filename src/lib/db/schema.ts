@@ -114,4 +114,13 @@ export const SCHEMA: string[] = [
     created_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (platform, external_id)
   )`,
+  `CREATE TABLE IF NOT EXISTS bf_campaign_drafts (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL REFERENCES bf_workspaces(id) ON DELETE CASCADE,
+    report_id uuid REFERENCES bf_advisor_reports(id) ON DELETE SET NULL,
+    title text NOT NULL,
+    data jsonb NOT NULL,
+    created_by uuid REFERENCES bf_users(id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
 ];

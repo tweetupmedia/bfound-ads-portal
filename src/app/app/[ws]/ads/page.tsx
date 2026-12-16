@@ -6,7 +6,8 @@ import { getBlueprint } from "@/lib/store";
 import { connectionToken, listConnections, listLaunches, type Connection, type Platform } from "@/lib/ads/connections";
 import { googleConfigured } from "@/lib/ads/google";
 import { metaConfigured } from "@/lib/ads/meta";
-import { buildGooglePlan, buildMetaPlan, type PlanIssue } from "@/lib/ads/plan";
+import { buildGooglePlan, buildMetaPlan, type CampaignSource, type PlanIssue } from "@/lib/ads/plan";
+import { listDrafts } from "@/lib/drafts";
 import { googlePerformance, metaPerformance, type PerfRow } from "@/lib/ads/launch";
 import { chooseAccountAction, disconnectAction, enableLeadSyncAction, launchAction } from "../../ads-actions";
 import ActionForm from "@/components/ActionForm";
@@ -155,9 +156,19 @@ async function AdsContent({ params, searchParams }: { params: PageProps<"/app/[w
   const { ws: wsId } = await params;
   const sp = await searchParams;
   const { ws } = await requireWorkspace(wsId);
-  const [conns, launches, rec] = await Promise.all([listConnections(ws.id), listLaunches(ws.id), ws.intake_id ? getBlueprint(ws.intake_id) : null]);
+  const [conns, launches, rec, drafts] = await Promise.all([
+    listConnections(ws.id),
+    listLaunches(ws.id),
+    ws.intake_id ? getBlueprint(ws.intake_id) : null,
+    listDrafts(ws.id),
+  ]);
   const byPlatform = Object.fromEntries(conns.map((c) => [c.platform, c])) as Partial<Record<Platform, Connection>>;
-  const bp = rec?.blueprint;
+  // Plan to show: ?plan=<draft id> or ?plan=blueprint; by default the newest advisor draft, else the blueprint.
+  const wanted = typeof sp.plan === "string" ? sp.plan : drafts[0]?.id ?? "blueprint";
+  const draft = wanted === "blueprint" ? undefined : drafts.find((d) => d.id === wanted);
+  const sourceId = draft ? draft.id : "blueprint";
+  const bp: CampaignSource | undefined = draft ? draft.data : rec?.blueprint;
+  const what = draft ? "draft" : "blueprint";
   const gPlan = bp ? buildGooglePlan(bp) : null;
   const mPlan = bp ? buildMetaPlan(bp) : null;
   const err = typeof sp.error === "string" ? sp.error : null;
@@ -175,13 +186,40 @@ async function AdsContent({ params, searchParams }: { params: PageProps<"/app/[w
       </div>
 
       <h2 className="mt-10 text-2xl font-bold lowercase">launch plan.</h2>
-      {!ws.intake_id && <p className="mt-2 text-sm text-muted">No strategy yet. <Link className="underline" href="/start">Write the brief</Link> to get a launch plan.</p>}
-      {ws.intake_id && !bp && <p className="mt-2 text-sm text-muted">The blueprint is {rec?.status === "failed" ? "not available (generation failed)" : "still being written"}. <Link className="underline" href={`/b/${ws.intake_id}`}>Open it</Link>.</p>}
+      {(drafts.length > 0 || ws.intake_id) && (
+        <div className="mt-3 flex flex-wrap gap-2 text-sm">
+          {drafts.map((d) => (
+            <Link key={d.id} href={`/app/${ws.id}/ads?plan=${d.id}`} className={`rounded-full border px-3 py-1 ${d.id === sourceId ? "border-ink bg-ink text-white" : "border-line"}`}>
+              {d.title} · {fmtDate(d.created_at)}
+            </Link>
+          ))}
+          {ws.intake_id && (
+            <Link href={`/app/${ws.id}/ads?plan=blueprint`} className={`rounded-full border px-3 py-1 ${sourceId === "blueprint" ? "border-ink bg-ink text-white" : "border-line"}`}>
+              Strategy blueprint
+            </Link>
+          )}
+        </div>
+      )}
+      <p className="mt-2 text-sm text-muted">New campaigns come from the <Link className="underline" href={`/app/${ws.id}/advisor`}>Advisor</Link>: open the plan and click &quot;Build the campaigns&quot;.</p>
+      {draft && (
+        <Card className="mt-4">
+          <h3 className="font-semibold">{draft.title}</h3>
+          <p className="mt-1 text-sm">{draft.data.why}</p>
+          {draft.data.beforeLaunch.length > 0 && (
+            <>
+              <div className="mt-3 text-xs font-semibold uppercase text-muted">Before you switch these on</div>
+              <ul className="mt-1 list-disc pl-5 text-sm">{draft.data.beforeLaunch.map((b, i) => <li key={i}>{b}</li>)}</ul>
+            </>
+          )}
+        </Card>
+      )}
+      {!draft && !ws.intake_id && <p className="mt-2 text-sm text-muted">No strategy yet. <Link className="underline" href="/start">Write the brief</Link> to get a launch plan.</p>}
+      {!draft && ws.intake_id && !bp && <p className="mt-2 text-sm text-muted">The blueprint is {rec?.status === "failed" ? "not available (generation failed)" : "still being written"}. <Link className="underline" href={`/b/${ws.intake_id}`}>Open it</Link>.</p>}
 
       {gPlan && (
         <Card className="mt-4">
           <h3 className="font-semibold">Google Ads</h3>
-          {gPlan.campaigns.length === 0 && <p className="mt-1 text-sm text-muted">No Search campaigns in the blueprint.</p>}
+          {gPlan.campaigns.length === 0 && <p className="mt-1 text-sm text-muted">No Google Search campaigns in this {what}.</p>}
           <ul className="mt-2 space-y-3 text-sm">
             {gPlan.campaigns.map((c) => (
               <li key={c.name}>
@@ -196,6 +234,7 @@ async function AdsContent({ params, searchParams }: { params: PageProps<"/app/[w
           <Issues issues={gPlan.issues} />
           {byPlatform.google?.status === "active" && gPlan.campaigns.length > 0 && (
             <ActionForm action={launchAction.bind(null, ws.id, "google")} submitLabel="Push to Google Ads (paused)" pendingLabel="Creating campaigns…" className="mt-4 border-t border-line pt-4">
+              <input type="hidden" name="source" value={sourceId} />
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="confirm" /> I&apos;ve reviewed this plan. Create it in {byPlatform.google.account_name}, paused.
               </label>
@@ -207,7 +246,7 @@ async function AdsContent({ params, searchParams }: { params: PageProps<"/app/[w
       {mPlan && (
         <Card className="mt-4">
           <h3 className="font-semibold">Meta</h3>
-          {mPlan.campaigns.length === 0 && <p className="mt-1 text-sm text-muted">No Meta campaigns in the blueprint.</p>}
+          {mPlan.campaigns.length === 0 && <p className="mt-1 text-sm text-muted">No Meta campaigns in this {what}.</p>}
           <ul className="mt-2 space-y-3 text-sm">
             {mPlan.campaigns.map((c) => (
               <li key={c.name}>
@@ -236,6 +275,7 @@ async function AdsContent({ params, searchParams }: { params: PageProps<"/app/[w
           <p className="mt-3 text-xs text-muted">Campaigns and ad sets are created for you. The ads themselves need your images or videos, so they&apos;re finished in Ads Manager using the copy above (or creatives from the content studio).</p>
           {byPlatform.meta?.status === "active" && mPlan.campaigns.length > 0 && (
             <ActionForm action={launchAction.bind(null, ws.id, "meta")} submitLabel="Push to Meta (paused)" pendingLabel="Creating campaigns…" className="mt-4 border-t border-line pt-4">
+              <input type="hidden" name="source" value={sourceId} />
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="confirm" /> I&apos;ve reviewed this plan. Create it in {byPlatform.meta.account_name}, paused.
               </label>

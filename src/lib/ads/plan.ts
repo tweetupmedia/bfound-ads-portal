@@ -2,6 +2,13 @@
 // with anything that would be rejected flagged before we push.
 import type { Blueprint } from "../blueprint-schema";
 
+/** Anything with Google and Meta campaigns: the strategy blueprint or an advisor campaign draft. */
+export type CampaignSource = Pick<Blueprint, "google" | "meta">;
+
+// Google Ads API Explorer access allows 2,880 operations a day on real accounts.
+// Keep one push well under that so a retry the same day still fits.
+export const GOOGLE_MAX_OPS_PER_PUSH = 1500;
+
 export interface PlanIssue {
   level: "warning" | "blocker";
   message: string;
@@ -38,7 +45,7 @@ const LANGS: Record<string, string> = {
 };
 export const languageConstant = (name: string) => LANGS[name.trim().toLowerCase()] ?? null;
 
-export function buildGooglePlan(bp: Blueprint): GooglePlan {
+export function buildGooglePlan(bp: CampaignSource): GooglePlan {
   const issues: PlanIssue[] = [];
   const skipped: string[] = [];
   const campaigns: GooglePlan["campaigns"] = [];
@@ -77,7 +84,23 @@ export function buildGooglePlan(bp: Blueprint): GooglePlan {
       adGroups,
     });
   }
+  const ops = googleOperationCount(campaigns);
+  if (ops > GOOGLE_MAX_OPS_PER_PUSH)
+    issues.push({
+      level: "blocker",
+      message: `This push is about ${ops} Google Ads API operations; the daily limit on Explorer access is 2,880. Cut keywords or ad groups, or push campaigns in separate drafts.`,
+    });
   return { campaigns, skipped, issues };
+}
+
+/** Rough count of mutate operations a push creates (budget, campaign, targeting, ad groups, keywords, ads, negatives). */
+export function googleOperationCount(campaigns: GooglePlan["campaigns"]) {
+  return campaigns.reduce(
+    (n, c) =>
+      n + 2 + c.locations.length + c.languages.length + c.negatives.length +
+      c.adGroups.reduce((m, g) => m + 2 + g.keywords.length, 0),
+    0,
+  );
 }
 
 export interface MetaPlan {
@@ -109,7 +132,7 @@ const OBJECTIVES: Record<string, string> = {
   "App promotion": "OUTCOME_APP_PROMOTION",
 };
 
-export function buildMetaPlan(bp: Blueprint): MetaPlan {
+export function buildMetaPlan(bp: CampaignSource): MetaPlan {
   const issues: PlanIssue[] = [];
   const campaigns = bp.meta.campaigns.map((c) => {
     const supported = c.objective === "Leads" || c.objective === "Traffic";

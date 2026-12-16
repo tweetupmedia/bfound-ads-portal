@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import { requireWorkspace } from "@/lib/crm";
 import { listReports, type AdvisorReport } from "@/lib/advisor";
-import { generateAdviceAction } from "../../ads-actions";
+import { createDraftAction, generateAdviceAction } from "../../ads-actions";
 import ActionForm from "@/components/ActionForm";
-import { Card, fmtDate } from "@/components/ui";
+import { Card, fmtDate, inputCls } from "@/components/ui";
 
 export const maxDuration = 300;
 
@@ -82,6 +82,20 @@ async function AdvisorContent({ params }: { params: PageProps<"/app/[ws]/advisor
       {latest ? (
         <>
           <p className="mt-6 text-xs text-muted">Written {fmtDate(latest.created_at)}</p>
+          <Card className="mt-4">
+            <h2 className="font-semibold">Put this plan into action</h2>
+            <p className="mt-1 text-sm text-muted">
+              Turns the plan into ready-to-review Google Search and Meta campaigns. You check them on the Campaigns page, then push them to your ad accounts paused. Nothing spends until you switch them on there.
+            </p>
+            <ActionForm action={createDraftAction.bind(null, ws.id, latest.id)} submitLabel="Build the campaigns" pendingLabel="Building campaigns… (1-2 minutes)" className="mt-3">
+              <div className="flex flex-wrap gap-4 text-sm">
+                <label className="flex items-center gap-2"><input type="radio" name="scope" value="both" defaultChecked /> Google and Meta</label>
+                <label className="flex items-center gap-2"><input type="radio" name="scope" value="google" /> Google only</label>
+                <label className="flex items-center gap-2"><input type="radio" name="scope" value="meta" /> Meta only</label>
+              </div>
+              <textarea name="note" rows={2} placeholder="Anything to add? e.g. focus on UAE and Saudi, USD 50 a day to start" className={`${inputCls} mt-3`} />
+            </ActionForm>
+          </Card>
           <Report r={latest.report} />
         </>
       ) : (

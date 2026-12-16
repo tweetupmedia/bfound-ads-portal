@@ -18,7 +18,7 @@ const GoogleAdGroup = z.object({
   finalUrl: z.string(),
 });
 
-const GoogleCampaign = z.object({
+export const GoogleCampaign = z.object({
   name: z.string(),
   type: z.enum(["Search", "Performance Max", "Call-focused Search", "Demand Gen", "Shopping"]),
   goal: z.string(),
@@ -54,7 +54,7 @@ const MetaAd = z.object({
   creativeBrief: z.string().describe("What the image or video should show, for the design team"),
 });
 
-const MetaCampaign = z.object({
+export const MetaCampaign = z.object({
   name: z.string(),
   objective: z.enum(["Leads", "Sales", "Traffic", "Engagement", "Awareness", "App promotion"]),
   conversionLocation: z.string(),
