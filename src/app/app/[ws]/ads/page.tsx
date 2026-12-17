@@ -11,11 +11,19 @@ import { listDrafts } from "@/lib/drafts";
 import { googlePerformance, metaPerformance, type PerfRow } from "@/lib/ads/launch";
 import { chooseAccountAction, disconnectAction, enableLeadSyncAction, launchAction } from "../../ads-actions";
 import ActionForm from "@/components/ActionForm";
-import { Card, Field, fmtDate, inputCls } from "@/components/ui";
+import { Card, EmptyState, Field, PageSkeleton, Skeleton, fmtDate, inputCls } from "@/components/ui";
 
 export const maxDuration = 120;
 
 const LABEL: Record<Platform, string> = { google: "Google Ads", meta: "Meta (Facebook and Instagram)" };
+const TABS = [
+  { id: "results", label: "Results" },
+  { id: "launch", label: "Launch plan" },
+  { id: "accounts", label: "Ad accounts" },
+  { id: "history", label: "History" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
+
 const company = () => process.env.COMPANY_NAME?.trim() || "befound";
 
 function Issues({ issues }: { issues: PlanIssue[] }) {
@@ -108,7 +116,12 @@ async function Performance({ wsId, conns }: { wsId: string; conns: Connection[] 
       sections.push({ platform: c.platform, currency: c.currency ?? "", error: (e as Error).message });
     }
   }
-  if (!sections.length) return <p className="mt-3 text-sm text-muted">Connect an account to see results here.</p>;
+  if (!sections.length)
+    return (
+      <div className="mt-4">
+        <EmptyState title="no results yet." text="Connect Google Ads or Meta and the last 30 days of spend, clicks and cost per lead show up here." href={`/app/${wsId}/ads?tab=accounts`} cta="Connect an ad account" />
+      </div>
+    );
   const money = (n: number, cur: string) => `${cur} ${n.toLocaleString("en", { maximumFractionDigits: 2 })}`.trim();
   return (
     <div className="mt-3 space-y-6">
@@ -173,28 +186,56 @@ async function AdsContent({ params, searchParams }: { params: PageProps<"/app/[w
   const mPlan = bp ? buildMetaPlan(bp) : null;
   const err = typeof sp.error === "string" ? sp.error : null;
 
+  const activeCount = conns.filter((c) => c.status === "active").length;
+  // Which tab: ?tab=..., else the one that fits why you came (a new plan, a connection result), else results.
+  const tab: TabId =
+    typeof sp.tab === "string" && TABS.some((t) => t.id === sp.tab)
+      ? (sp.tab as TabId)
+      : typeof sp.plan === "string"
+        ? "launch"
+        : err || typeof sp.connected === "string" || activeCount === 0
+          ? "accounts"
+          : "results";
+
   return (
-    <div className="mx-auto max-w-5xl px-6 py-10">
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
       <h1 className="text-4xl font-bold lowercase tracking-tight">campaigns.</h1>
       <p className="mt-2 text-muted">{company()}&apos;s Google and Meta ad accounts. Review what will be built and push it. Everything is created paused, so nothing spends until you switch it on.</p>
       {err && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{err === "not_configured" ? "That platform isn't switched on yet." : `Connection failed: ${err}`}</p>}
       {typeof sp.connected === "string" && <p className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">Connected. Pick which ad account to use.</p>}
 
-      <div className="mt-6 grid gap-4">
-        <ConnectionCard wsId={ws.id} platform="google" conn={byPlatform.google} configured={googleConfigured()} />
-        <ConnectionCard wsId={ws.id} platform="meta" conn={byPlatform.meta} configured={metaConfigured()} />
+      <div className="no-scrollbar mt-6 flex gap-1 overflow-x-auto border-b border-line">
+        {TABS.map((t) => (
+          <Link
+            key={t.id}
+            href={`/app/${ws.id}/ads?tab=${t.id}${t.id === "launch" && typeof sp.plan === "string" ? `&plan=${sp.plan}` : ""}`}
+            className={`-mb-px shrink-0 border-b-2 px-4 py-2 text-sm ${tab === t.id ? "border-ink font-semibold text-ink" : "border-transparent text-muted hover:text-ink"}`}
+          >
+            {t.label}
+            {t.id === "accounts" && activeCount < 2 && <span className="ml-1.5 rounded-full bg-black/[0.06] px-1.5 text-[11px]">{activeCount}/2</span>}
+            {t.id === "history" && launches.length > 0 && <span className="ml-1.5 rounded-full bg-black/[0.06] px-1.5 text-[11px]">{launches.length}</span>}
+          </Link>
+        ))}
       </div>
+      {tab === "results" && (
+        <>
+      <Suspense fallback={<div className="mt-3 space-y-3"><Skeleton className="h-6 w-40" /><Skeleton className="h-40" /></div>}>
+        <Performance wsId={ws.id} conns={conns} />
+      </Suspense>
 
-      <h2 className="mt-10 text-2xl font-bold lowercase">launch plan.</h2>
-      {(drafts.length > 0 || ws.intake_id) && (
+        </>
+      )}
+      {tab === "launch" && (
+        <>
+            {(drafts.length > 0 || ws.intake_id) && (
         <div className="mt-3 flex flex-wrap gap-2 text-sm">
           {drafts.map((d) => (
-            <Link key={d.id} href={`/app/${ws.id}/ads?plan=${d.id}`} className={`rounded-full border px-3 py-1 ${d.id === sourceId ? "border-ink bg-ink text-white" : "border-line"}`}>
+            <Link key={d.id} href={`/app/${ws.id}/ads?tab=launch&plan=${d.id}`} className={`rounded-full border px-3 py-1 ${d.id === sourceId ? "border-ink bg-ink text-white" : "border-line"}`}>
               {d.title} · {fmtDate(d.created_at)}
             </Link>
           ))}
           {ws.intake_id && (
-            <Link href={`/app/${ws.id}/ads?plan=blueprint`} className={`rounded-full border px-3 py-1 ${sourceId === "blueprint" ? "border-ink bg-ink text-white" : "border-line"}`}>
+            <Link href={`/app/${ws.id}/ads?tab=launch&plan=blueprint`} className={`rounded-full border px-3 py-1 ${sourceId === "blueprint" ? "border-ink bg-ink text-white" : "border-line"}`}>
               Strategy blueprint
             </Link>
           )}
@@ -284,13 +325,20 @@ async function AdsContent({ params, searchParams }: { params: PageProps<"/app/[w
         </Card>
       )}
 
-      <h2 className="mt-10 text-2xl font-bold lowercase">results.</h2>
-      <Suspense fallback={<p className="mt-3 text-sm text-muted">Loading results…</p>}>
-        <Performance wsId={ws.id} conns={conns} />
-      </Suspense>
+        </>
+      )}
+      {tab === "accounts" && (
+        <>
+      <div className="mt-4 grid gap-4">
+        <ConnectionCard wsId={ws.id} platform="google" conn={byPlatform.google} configured={googleConfigured()} />
+        <ConnectionCard wsId={ws.id} platform="meta" conn={byPlatform.meta} configured={metaConfigured()} />
+      </div>
 
-      <h2 className="mt-10 text-2xl font-bold lowercase">launch history.</h2>
-      {launches.length === 0 && <p className="mt-3 text-sm text-muted">Nothing pushed yet.</p>}
+        </>
+      )}
+      {tab === "history" && (
+        <>
+      {launches.length === 0 && <div className="mt-3"><EmptyState title="nothing pushed yet." text="Campaigns you push from the launch plan are listed here, with what was created." href={`/app/${ws.id}/ads?tab=launch`} cta="Open the launch plan" /></div>}
       <ul className="mt-3 space-y-3">
         {launches.map((l) => (
           <li key={l.id}>
@@ -306,13 +354,15 @@ async function AdsContent({ params, searchParams }: { params: PageProps<"/app/[w
           </li>
         ))}
       </ul>
+        </>
+      )}
     </div>
   );
 }
 
 export default function AdsPage(props: PageProps<"/app/[ws]/ads">) {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-5xl px-6 py-10 text-muted">Loading…</div>}>
+    <Suspense fallback={<PageSkeleton />}>
       <AdsContent params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );

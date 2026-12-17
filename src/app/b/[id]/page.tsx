@@ -6,12 +6,13 @@ import { requireUser } from "@/lib/auth";
 import BlueprintPoller from "@/components/BlueprintPoller";
 import RegenerateButton from "@/components/RegenerateButton";
 import type { Blueprint } from "@/lib/blueprint-schema";
+import { PageSkeleton } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Strategy | befound ads", robots: { index: false } };
 
 export default function BlueprintPage(props: PageProps<"/b/[id]">) {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-5xl px-6 py-16 text-muted">Loading blueprint...</div>}>
+    <Suspense fallback={<PageSkeleton />}>
       <BlueprintContent {...props} />
     </Suspense>
   );

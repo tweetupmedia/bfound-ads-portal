@@ -108,7 +108,7 @@ function AuditView({ d, wsId, itemId, impls }: { d: ProfileAudit; wsId: string; 
       </>
     ),
   });
-  return <StepFlow id={`audit:${itemId}`} steps={steps} />;
+  return <StepFlow id={`audit:${itemId}`} steps={steps} summaryHref={`/app/${wsId}/summary`} />;
 }
 
 function CreativesView({ d }: { d: AdCreatives }) {
@@ -225,7 +225,7 @@ export default async function ContentItemPage({ params }: PageProps<"/app/[ws]/c
   const impls = item.kind === "audit" ? await listImplementations(ws.id, "audit", item.id) : new Map<number, ImplRow>();
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-10">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <Link href={`/app/${ws.id}/content`} className="text-sm text-muted hover:text-ink">← Content studio</Link>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <h1 className="text-3xl font-bold tracking-tight">{item.title}</h1>

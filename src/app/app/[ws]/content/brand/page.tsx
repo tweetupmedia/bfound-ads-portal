@@ -11,7 +11,7 @@ export default async function BrandKitPage({ params }: PageProps<"/app/[ws]/cont
   const { ws } = await requireWorkspace(wsId);
   const { kit, saved } = await getBrandKit(ws);
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10">
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
       <Link href={`/app/${ws.id}/content`} className="text-sm text-muted hover:text-ink">← Content studio</Link>
       <h1 className="mt-2 text-4xl font-bold lowercase tracking-tight">brand kit.</h1>
       <p className="mt-1 text-muted">

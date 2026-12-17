@@ -6,5 +6,5 @@ import { getCompanyWorkspace } from "@/lib/company";
 export default async function AppHome() {
   await requireUser();
   const ws = await getCompanyWorkspace();
-  redirect(`/app/${ws.id}/leads`);
+  redirect(`/app/${ws.id}`);
 }

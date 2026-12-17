@@ -4,7 +4,7 @@ import { getBrandKit, listContent } from "@/lib/content";
 import { KINDS } from "@/lib/content-schema";
 import { generateContentAction } from "../../actions";
 import ActionForm from "@/components/ActionForm";
-import { Card, Field, fmtDate, inputCls } from "@/components/ui";
+import { Card, EmptyState, Field, fmtDate, inputCls } from "@/components/ui";
 
 // Generation runs inside these server actions and can take a couple of minutes.
 export const maxDuration = 300;
@@ -18,7 +18,7 @@ export default async function ContentPage({ params }: PageProps<"/app/[ws]/conte
   const kitFilled = Object.values(kit).filter(Boolean).length;
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-10">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <h1 className="text-4xl font-bold lowercase tracking-tight">content studio.</h1>
       <p className="mt-1 text-muted">Get the profile and creatives right before the ads go live.</p>
 
@@ -94,7 +94,7 @@ export default async function ContentPage({ params }: PageProps<"/app/[ws]/conte
 
       <h2 className="mt-12 text-2xl font-bold lowercase tracking-tight">library.</h2>
       {items.length === 0 ? (
-        <p className="mt-2 text-muted">Nothing yet. Everything you create appears here.</p>
+        <div className="mt-3"><EmptyState title="nothing here yet." text="Pick one of the three tools above. Start with the profile audit if the ads will send people to Instagram or Facebook." /></div>
       ) : (
         <div className="mt-4 overflow-hidden rounded-2xl border border-line bg-white">
           {items.map((i) => (

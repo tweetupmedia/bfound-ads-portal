@@ -14,7 +14,7 @@ export default async function LeadPage({ params }: PageProps<"/app/[ws]/leads/[l
   const activities = await listActivities(lead.id);
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-10">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <Link href={`/app/${ws.id}/leads`} className="text-sm text-muted hover:text-ink">← All leads</Link>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <h1 className="text-3xl font-bold tracking-tight">{lead.name}</h1>

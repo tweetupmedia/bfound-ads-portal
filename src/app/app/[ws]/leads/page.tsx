@@ -3,7 +3,8 @@ import { STAGES, SOURCES, leadStats, listLeads, requireWorkspace, sourceLabel, s
 import { addLeadAction, setStageAction } from "../../actions";
 import ActionForm from "@/components/ActionForm";
 import StageSelect from "@/components/StageSelect";
-import { Card, Field, StagePill, fmtDate, inputCls } from "@/components/ui";
+import { Card, EmptyState, Field, StagePill, fmtDate, inputCls } from "@/components/ui";
+import ContactButtons from "@/components/ContactButtons";
 
 export default async function LeadsPage({ params, searchParams }: PageProps<"/app/[ws]/leads">) {
   const { ws: wsId } = await params;
@@ -20,16 +21,16 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/ap
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-10">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-4xl font-bold lowercase tracking-tight">leads.</h1>
-        <div className="flex gap-2 text-sm">
+        <div className="hidden gap-2 text-sm md:flex">
           <Link href={qs("board")} className={`rounded-full px-4 py-1.5 ${view === "board" ? "bg-ink text-white" : "border border-line"}`}>Board</Link>
           <Link href={qs("list")} className={`rounded-full px-4 py-1.5 ${view === "list" ? "bg-ink text-white" : "border border-line"}`}>List</Link>
         </div>
       </div>
 
-      <div className="mt-6 grid gap-4 md:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
         <Card><div className="text-sm text-muted">Total leads</div><div className="text-3xl font-bold">{stats.total}</div></Card>
         <Card><div className="text-sm text-muted">Last 30 days</div><div className="text-3xl font-bold">{stats.last30}</div></Card>
         <Card>
@@ -50,7 +51,7 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/ap
 
       <form className="mt-6 flex flex-wrap gap-2" action={base}>
         <input type="hidden" name="view" value={view} />
-        <input name="q" defaultValue={filters.q} placeholder="Search name, email, phone, campaign" className="w-72 rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none focus:border-ink" />
+        <input name="q" defaultValue={filters.q} placeholder="Search name, email, phone, campaign" className="w-full rounded-lg sm:w-72 border border-line bg-white px-3 py-2 text-sm outline-none focus:border-ink" />
         <select name="stage" defaultValue={filters.stage} className="rounded-lg border border-line bg-white px-3 py-2 text-sm">
           <option value="">All stages</option>
           {STAGES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
@@ -83,11 +84,34 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/ap
       </details>
 
       {leads.length === 0 ? (
-        <Card className="mt-6 text-center text-muted">
-          No leads {filters.q || filters.stage || filters.source ? "match these filters" : "yet"}. Add one above, or connect your
-          website form in <Link href={`/app/${ws.id}/settings`} className="underline">Settings</Link>.
-        </Card>
-      ) : view === "board" ? (
+        <div className="mt-6">
+          {filters.q || filters.stage || filters.source ? (
+            <EmptyState title="no matches." text="No leads match these filters." href={`${base}?view=${view}`} cta="Clear filters" />
+          ) : (
+            <EmptyState title="no leads yet." text="Leads from Meta and Google lead forms arrive here by themselves. You can also add one above, or connect your website form." href={`/app/${ws.id}/settings`} cta="Connect your website form" />
+          )}
+        </div>
+      ) : (
+        <>
+        <ul className="mt-6 space-y-2 md:hidden">
+          {leads.map((l) => (
+            <li key={l.id} className="rounded-2xl border border-line bg-white p-4">
+              <div className="flex items-start justify-between gap-3">
+                <Link href={`${base}/${l.id}`} className="min-w-0">
+                  <div className="font-medium">{l.name}</div>
+                  <div className="truncate text-xs text-muted">{sourceLabel(l.source)}{l.campaign ? ` · ${l.campaign}` : ""} · {fmtDate(l.created_at)}</div>
+                </Link>
+                <StagePill stage={l.stage} label={stageLabel(l.stage)} />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <ContactButtons phone={l.phone} email={l.email} />
+                <span className="ml-auto"><StageSelect action={setStageAction.bind(null, ws.id, l.id)} stage={l.stage} stages={STAGES} /></span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden md:block">
+        {view === "board" ? (
         <div className="mt-6 flex gap-3 overflow-x-auto pb-4">
           {STAGES.map((s) => {
             const col = leads.filter((l) => l.stage === s.id);
@@ -101,6 +125,7 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/ap
                     <div key={l.id} className="rounded-xl border border-line bg-white p-3">
                       <Link href={`${base}/${l.id}`} className="font-medium hover:underline">{l.name}</Link>
                       <div className="truncate text-xs text-muted">{sourceLabel(l.source)}{l.campaign ? ` · ${l.campaign}` : ""}</div>
+                      <div className="mt-2"><ContactButtons phone={l.phone} email={l.email} small /></div>
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <StageSelect action={setStageAction.bind(null, ws.id, l.id)} stage={l.stage} stages={STAGES} />
                         <span className="text-[11px] text-muted">{fmtDate(l.created_at)}</span>
@@ -132,6 +157,9 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/ap
             </tbody>
           </table>
         </div>
+        )}
+        </div>
+        </>
       )}
     </div>
   );

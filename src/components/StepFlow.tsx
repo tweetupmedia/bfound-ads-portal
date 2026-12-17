@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 export interface FlowStep {
@@ -11,15 +12,28 @@ export interface FlowStep {
 }
 
 /** Shows results one step at a time, with progress, so a long plan doesn't land as one wall of text. */
-export default function StepFlow({ id, steps, startAt = 0 }: { id: string; steps: FlowStep[]; startAt?: number }) {
+export default function StepFlow({
+  id,
+  steps,
+  startAt,
+  summaryHref,
+}: {
+  id: string;
+  steps: FlowStep[];
+  /** Open on this step (e.g. from a link on the home page) instead of where the reader left off. */
+  startAt?: number;
+  /** Where "see everything approved" points once every trackable step is done. */
+  summaryHref?: string;
+}) {
   const key = `flow:${id}`;
-  const [i, setI] = useState(startAt);
+  const [i, setI] = useState(startAt ?? 0);
   const [all, setAll] = useState(false);
   useEffect(() => {
+    if (startAt !== undefined) return;
     const saved = Number(window.localStorage.getItem(key));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- restore the reader's place after load
     if (Number.isInteger(saved) && saved > 0 && saved < steps.length) setI(saved);
-  }, [key, steps.length]);
+  }, [key, steps.length, startAt]);
   const go = (n: number) => {
     const next = Math.max(0, Math.min(steps.length - 1, n));
     setI(next);
@@ -28,10 +42,21 @@ export default function StepFlow({ id, steps, startAt = 0 }: { id: string; steps
   };
   const doneCount = steps.filter((s) => s.done).length;
   const trackable = steps.filter((s) => s.done !== undefined).length;
+  const complete = trackable > 0 && doneCount === trackable;
+  const banner = complete && (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ink px-5 py-4 text-white">
+      <div>
+        <div className="text-lg font-bold lowercase">all {trackable} done. nice work.</div>
+        <div className="text-sm text-white/70">Every action here is implemented.</div>
+      </div>
+      {summaryHref && <Link href={summaryHref} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-ink">See the summary</Link>}
+    </div>
+  );
 
   if (all)
     return (
       <div className="mt-6">
+        {banner}
         <button onClick={() => setAll(false)} className="text-sm text-muted underline">Back to step by step</button>
         <div className="mt-4 space-y-8">
           {steps.map((s, n) => (
@@ -72,7 +97,24 @@ export default function StepFlow({ id, steps, startAt = 0 }: { id: string; steps
         <button onClick={() => setAll(true)} className="mt-4 px-2 text-xs text-muted underline">Show everything on one page</button>
       </nav>
 
-      <div>
+      <div className="min-w-0">
+        {banner}
+        <details className="mb-4 rounded-xl border border-line md:hidden">
+          <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
+            All steps{trackable > 0 ? ` · ${doneCount} of ${trackable} done` : ""}
+          </summary>
+          <ol className="space-y-1 px-2 pb-2 text-sm">
+            {steps.map((t, n) => (
+              <li key={n}>
+                <button onClick={() => go(n)} className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left ${n === i ? "bg-ink text-white" : ""}`}>
+                  <span className="w-5 shrink-0 text-center">{t.done ? "✓" : n + 1}</span>
+                  <span>{t.title}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <button onClick={() => setAll(true)} className="px-4 pb-3 text-xs text-muted underline">Show everything on one page</button>
+        </details>
         <div className="flex items-center gap-1.5">
           {steps.map((t, n) => (
             <button key={n} aria-label={`Step ${n + 1}`} onClick={() => go(n)} className={`h-1.5 flex-1 rounded-full ${n === i ? "bg-ink" : t.done ? "bg-ink/50" : "bg-black/10"}`} />
@@ -80,13 +122,14 @@ export default function StepFlow({ id, steps, startAt = 0 }: { id: string; steps
         </div>
         <div className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted">
           Step {i + 1} of {steps.length}{s.tag ? ` · ${s.tag}` : ""}
+          {s.done && <span className="ml-2 rounded-full bg-ink px-2 py-0.5 text-[10px] text-white">✓ done</span>}
         </div>
-        <h2 className="mt-1 text-3xl font-bold lowercase tracking-tight">{s.title}</h2>
+        <h2 className="mt-1 text-2xl font-bold lowercase tracking-tight sm:text-3xl">{s.title}</h2>
         <div className="mt-4">{s.body}</div>
-        <div className="mt-8 flex items-center justify-between border-t border-line pt-4">
+        <div className="mt-8 flex items-center justify-between gap-3 border-t border-line pt-4">
           <button onClick={() => go(i - 1)} disabled={i === 0} className="rounded-full border border-line px-5 py-2 text-sm disabled:opacity-30">← Back</button>
           {i < steps.length - 1 ? (
-            <button onClick={() => go(i + 1)} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Next: {steps[i + 1].title.length > 32 ? `${steps[i + 1].title.slice(0, 30)}…` : steps[i + 1].title} →</button>
+            <button onClick={() => go(i + 1)} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Next<span className="hidden sm:inline">: {steps[i + 1].title.length > 32 ? `${steps[i + 1].title.slice(0, 30)}…` : steps[i + 1].title}</span> →</button>
           ) : (
             <span className="text-sm text-muted">That&apos;s everything.</span>
           )}

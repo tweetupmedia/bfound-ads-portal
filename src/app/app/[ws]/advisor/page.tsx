@@ -3,7 +3,7 @@ import { requireWorkspace } from "@/lib/crm";
 import { listReports, type AdvisorReport } from "@/lib/advisor";
 import { createDraftAction, generateAdviceAction } from "../../ads-actions";
 import ActionForm from "@/components/ActionForm";
-import { Card, fmtDate, inputCls } from "@/components/ui";
+import { Card, EmptyState, PageSkeleton, ProgressRing, fmtDate, inputCls } from "@/components/ui";
 import ImplementBlock from "@/components/ImplementBlock";
 import StepFlow, { type FlowStep } from "@/components/StepFlow";
 import { listImplementations, type ImplRow } from "@/lib/implement";
@@ -136,27 +136,37 @@ function planSteps(r: AdvisorReport, wsId: string, reportId: string, impls: Map<
   return steps;
 }
 
-async function AdvisorContent({ params }: { params: PageProps<"/app/[ws]/advisor">["params"] }) {
+async function AdvisorContent({ params, searchParams }: { params: PageProps<"/app/[ws]/advisor">["params"]; searchParams: PageProps<"/app/[ws]/advisor">["searchParams"] }) {
   const { ws: wsId } = await params;
+  const sp = await searchParams;
   const { ws } = await requireWorkspace(wsId);
   const reports = await listReports(ws.id);
   const [latest, ...older] = reports;
   const impls = latest ? await listImplementations(ws.id, "advisor", latest.id) : new Map<number, ImplRow>();
+  // ?step=<action index> (from the home page) opens that action: it sits after "where you stand" and, if any, "what's holding you back".
+  const actionIdx = typeof sp.step === "string" && /^\d+$/.test(sp.step) ? Number(sp.step) : null;
+  const startAt = latest && actionIdx !== null && actionIdx < latest.report.actions.length ? 1 + (latest.report.problems.length ? 1 : 0) + actionIdx : undefined;
+  const doneCount = [...impls.values()].filter((x) => x.status === "done").length;
   return (
-    <div className="mx-auto max-w-6xl px-6 py-10">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="flex items-center gap-4">
+          {latest && latest.report.actions.length > 0 && <ProgressRing done={doneCount} total={latest.report.actions.length} size={56} />}
+          <div>
           <h1 className="text-4xl font-bold lowercase tracking-tight">advisor.</h1>
           <p className="mt-2 text-muted">
             {latest ? `Your 30-day plan, written ${fmtDate(latest.created_at)}.` : "Reads the brief, targets, lead pipeline, ad results and content, then writes a 30-day improvement plan."}
           </p>
+          </div>
         </div>
         <ActionForm action={generateAdviceAction.bind(null, ws.id)} submitLabel={latest ? "Write a fresh plan" : "Write my plan"} pendingLabel="Reviewing everything… (about a minute)" />
       </div>
       {latest ? (
-        <StepFlow key={latest.id} id={`advisor:${latest.id}`} steps={planSteps(latest.report, ws.id, latest.id, impls)} />
+        <StepFlow key={`${latest.id}:${startAt ?? ""}`} id={`advisor:${latest.id}`} startAt={startAt} summaryHref={`/app/${ws.id}/summary`} steps={planSteps(latest.report, ws.id, latest.id, impls)} />
       ) : (
-        <p className="mt-6 text-sm text-muted">No plan yet.</p>
+        <div className="mt-6">
+          <EmptyState title="no plan yet." text="Click “Write my plan” above. The Advisor reads your brief, leads, ad results and content, then writes a 30-day plan you go through one step at a time." />
+        </div>
       )}
       {older.length > 0 && (
         <details className="mt-10 text-sm">
@@ -170,8 +180,8 @@ async function AdvisorContent({ params }: { params: PageProps<"/app/[ws]/advisor
 
 export default function AdvisorPage(props: PageProps<"/app/[ws]/advisor">) {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-5xl px-6 py-10 text-muted">Loading…</div>}>
-      <AdvisorContent params={props.params} />
+    <Suspense fallback={<PageSkeleton />}>
+      <AdvisorContent params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }
