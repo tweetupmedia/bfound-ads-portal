@@ -123,4 +123,17 @@ export const SCHEMA: string[] = [
     created_by uuid REFERENCES bf_users(id) ON DELETE SET NULL,
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
+  `CREATE TABLE IF NOT EXISTS bf_implementations (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL REFERENCES bf_workspaces(id) ON DELETE CASCADE,
+    source text NOT NULL,
+    source_id uuid NOT NULL,
+    item_index int NOT NULL,
+    suggestion text NOT NULL,
+    data jsonb NOT NULL,
+    status text NOT NULL DEFAULT 'ready',
+    created_by uuid REFERENCES bf_users(id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS bf_impl_src_idx ON bf_implementations (workspace_id, source, source_id)`,
 ];

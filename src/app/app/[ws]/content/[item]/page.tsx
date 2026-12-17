@@ -6,6 +6,11 @@ import { KINDS, type AdCreatives, type Calendar, type ProfileAudit } from "@/lib
 import { setContentStatusAction } from "../../../actions";
 import CopyButton from "@/components/CopyButton";
 import { Card, fmtDate } from "@/components/ui";
+import ImplementBlock from "@/components/ImplementBlock";
+import StepFlow, { type FlowStep } from "@/components/StepFlow";
+import { listImplementations, type ImplRow } from "@/lib/implement";
+
+export const maxDuration = 300;
 
 function Count({ text, max }: { text: string; max: number }) {
   return <span className={`font-mono text-xs ${text.length > max ? "font-semibold text-red-600" : "text-muted"}`}>{text.length}/{max}</span>;
@@ -15,40 +20,67 @@ function H({ children }: { children: React.ReactNode }) {
   return <h2 className="mb-3 mt-10 text-2xl font-bold lowercase tracking-tight">{children}</h2>;
 }
 
-function AuditView({ d }: { d: ProfileAudit }) {
-  return (
-    <>
-      <Card className="mt-6 flex flex-wrap items-center gap-6">
-        <div className="text-5xl font-bold">{d.overallScore}<span className="text-xl text-muted">/100</span></div>
-        <p className="flex-1 text-muted">{d.verdict}</p>
-      </Card>
-      <div className="mt-4 grid gap-3 md:grid-cols-3">
-        {d.scores.map((s) => (
-          <Card key={s.area}>
-            <div className="flex justify-between text-sm"><span className="font-semibold">{s.area}</span><span>{s.score}/10</span></div>
-            <div className="mt-2 h-1.5 rounded-full bg-black/10"><div className="h-1.5 rounded-full bg-ink" style={{ width: `${s.score * 10}%` }} /></div>
-            <p className="mt-2 text-sm text-muted">{s.finding}</p>
-          </Card>
-        ))}
-      </div>
-      <H>fix before ads.</H>
-      <Card>
-        <ol className="space-y-3 text-sm">
-          {d.fixesBeforeAds.map((f, i) => (
-            <li key={i} className="flex gap-3">
-              <span className="mt-0.5 shrink-0 rounded-md border border-line px-2 py-0.5 text-xs">{f.effort}</span>
-              <span><b>{f.fix}</b> <span className="text-muted">{f.why}</span></span>
-            </li>
+function AuditView({ d, wsId, itemId, impls }: { d: ProfileAudit; wsId: string; itemId: string; impls: Map<number, ImplRow> }) {
+  const steps: FlowStep[] = [];
+  steps.push({
+    title: "your score",
+    body: (
+      <div className="space-y-4">
+        <Card className="flex flex-wrap items-center gap-6">
+          <div className="text-6xl font-bold">{d.overallScore}<span className="text-xl text-muted">/100</span></div>
+          <p className="flex-1 text-lg">{d.verdict}</p>
+        </Card>
+        <div className="grid gap-3 md:grid-cols-2">
+          {d.scores.map((s) => (
+            <Card key={s.area}>
+              <div className="flex justify-between text-sm"><span className="font-semibold">{s.area}</span><span>{s.score}/10</span></div>
+              <div className="mt-2 h-1.5 rounded-full bg-black/10"><div className="h-1.5 rounded-full bg-ink" style={{ width: `${s.score * 10}%` }} /></div>
+              <p className="mt-2 text-sm text-muted">{s.finding}</p>
+            </Card>
           ))}
-        </ol>
-      </Card>
-      <H>new bio.</H>
-      <Card className="flex items-start justify-between gap-4">
-        <p className="whitespace-pre-line">{d.rewrittenBio}</p>
-        <span className="flex shrink-0 items-center gap-2"><Count text={d.rewrittenBio} max={150} /><CopyButton text={d.rewrittenBio} /></span>
-      </Card>
-      <p className="mt-2 text-sm text-muted">Highlights: {d.highlights.join(" · ")}</p>
-      <H>content pillars.</H>
+        </div>
+        <p className="text-sm text-muted">Next: {d.fixesBeforeAds.length} fixes, one at a time. Click Implement on the ones you approve.</p>
+      </div>
+    ),
+  });
+  d.fixesBeforeAds.forEach((f, i) => {
+    const impl = impls.get(i);
+    steps.push({
+      title: f.fix,
+      tag: `${f.effort} fix`,
+      done: impl?.status === "done",
+      body: (
+        <Card>
+          <span className="rounded-full bg-black/[0.05] px-2 py-0.5 text-xs">{f.effort}</span>
+          <p className="mt-3">{f.why}</p>
+          <div className="mt-4 border-t border-line pt-3">
+            <ImplementBlock wsId={wsId} source="audit" sourceId={itemId} index={i} impl={impl} />
+          </div>
+        </Card>
+      ),
+    });
+  });
+  steps.push({
+    title: "your new bio",
+    body: (
+      <div className="space-y-3">
+        <Card className="flex items-start justify-between gap-4">
+          <p className="whitespace-pre-line text-lg">{d.rewrittenBio}</p>
+          <span className="flex shrink-0 items-center gap-2"><Count text={d.rewrittenBio} max={150} /><CopyButton text={d.rewrittenBio} /></span>
+        </Card>
+        <Card>
+          <h3 className="font-semibold">Story highlights</h3>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {d.highlights.map((h) => <span key={h} className="rounded-full border border-line px-3 py-1 text-sm">{h}</span>)}
+          </div>
+        </Card>
+        <p className="text-xs text-muted">Instagram doesn&apos;t let apps edit your profile, so copy the bio and paste it in Edit profile.</p>
+      </div>
+    ),
+  });
+  steps.push({
+    title: "what to post about",
+    body: (
       <div className="grid gap-3 md:grid-cols-2">
         {d.contentPillars.map((p) => (
           <Card key={p.name}>
@@ -58,17 +90,25 @@ function AuditView({ d }: { d: ProfileAudit }) {
           </Card>
         ))}
       </div>
-      <H>first 9 posts.</H>
-      <div className="grid max-w-xl grid-cols-3 gap-2">
-        {d.first9Posts.map((p, i) => (
-          <div key={i} className="aspect-square overflow-auto rounded-xl border border-line bg-white p-3 text-xs">
-            <div className="font-semibold">{i + 1}. {p.format}</div>
-            <p className="mt-1 text-muted">{p.idea}</p>
-          </div>
-        ))}
-      </div>
-    </>
-  );
+    ),
+  });
+  steps.push({
+    title: "your first 9 posts",
+    body: (
+      <>
+        <div className="grid max-w-xl grid-cols-3 gap-2">
+          {d.first9Posts.map((p, i) => (
+            <div key={i} className="aspect-square overflow-auto rounded-xl border border-line bg-white p-3 text-xs">
+              <div className="font-semibold">{i + 1}. {p.format}</div>
+              <p className="mt-1 text-muted">{p.idea}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-muted">Want these written out? Use Content calendar in the content studio.</p>
+      </>
+    ),
+  });
+  return <StepFlow id={`audit:${itemId}`} steps={steps} />;
 }
 
 function CreativesView({ d }: { d: AdCreatives }) {
@@ -182,6 +222,7 @@ export default async function ContentItemPage({ params }: PageProps<"/app/[ws]/c
   const item = await getContent(ws.id, itemId);
   if (!item) notFound();
   const approved = item.status === "approved";
+  const impls = item.kind === "audit" ? await listImplementations(ws.id, "audit", item.id) : new Map<number, ImplRow>();
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-10">
@@ -199,7 +240,7 @@ export default async function ContentItemPage({ params }: PageProps<"/app/[ws]/c
           <button className="rounded-full border border-line px-4 py-1.5 text-sm">Archive</button>
         </form>
       </div>
-      {item.kind === "audit" && <AuditView d={item.data as ProfileAudit} />}
+      {item.kind === "audit" && <AuditView d={item.data as ProfileAudit} wsId={ws.id} itemId={item.id} impls={impls} />}
       {item.kind === "creatives" && <CreativesView d={item.data as AdCreatives} />}
       {item.kind === "calendar" && <CalendarView d={item.data as Calendar} />}
     </div>

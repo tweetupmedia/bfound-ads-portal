@@ -4,6 +4,9 @@ import { listReports, type AdvisorReport } from "@/lib/advisor";
 import { createDraftAction, generateAdviceAction } from "../../ads-actions";
 import ActionForm from "@/components/ActionForm";
 import { Card, fmtDate, inputCls } from "@/components/ui";
+import ImplementBlock from "@/components/ImplementBlock";
+import StepFlow, { type FlowStep } from "@/components/StepFlow";
+import { listImplementations, type ImplRow } from "@/lib/implement";
 
 export const maxDuration = 300;
 
@@ -11,62 +14,126 @@ const tone = (v: string) =>
   v === "High" || v === "Behind" ? "bg-red-50 text-red-700" : v === "On track" ? "bg-green-50 text-green-800" : "bg-black/[0.05] text-muted";
 const Pill = ({ v }: { v: string }) => <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${tone(v)}`}>{v}</span>;
 
-function Report({ r }: { r: AdvisorReport }) {
+function BuildCampaigns({ wsId, reportId }: { wsId: string; reportId: string }) {
   return (
-    <div className="mt-6 space-y-4">
-      <Card>
-        <div className="flex items-center gap-5">
-          <div className="text-5xl font-bold">{r.score}</div>
-          <p className="text-lg">{r.headline}</p>
+    <Card>
+      <p className="text-sm">
+        Turns the whole plan into Google Search and Meta campaigns. You check them on the Campaigns page, then push them to your ad accounts paused. Nothing spends until you switch them on there.
+      </p>
+      <ActionForm action={createDraftAction.bind(null, wsId, reportId)} submitLabel="Build the campaigns" pendingLabel="Building campaigns… (1-2 minutes)" className="mt-3">
+        <div className="flex flex-wrap gap-4 text-sm">
+          <label className="flex items-center gap-2"><input type="radio" name="scope" value="both" defaultChecked /> Google and Meta</label>
+          <label className="flex items-center gap-2"><input type="radio" name="scope" value="google" /> Google only</label>
+          <label className="flex items-center gap-2"><input type="radio" name="scope" value="meta" /> Meta only</label>
         </div>
-      </Card>
-      {r.vsTargets.length > 0 && (
-        <Card>
-          <h2 className="font-semibold">Against targets</h2>
-          <table className="mt-2 w-full text-sm">
-            <tbody className="divide-y divide-line">
-              {r.vsTargets.map((t) => (
-                <tr key={t.metric}><td className="py-2">{t.metric}</td><td className="text-muted">target {t.target}</td><td>{t.actual}</td><td className="text-right"><Pill v={t.status} /></td></tr>
-              ))}
-            </tbody>
-          </table>
+        <textarea name="note" rows={2} placeholder="Anything to add? e.g. focus on UAE and Saudi, USD 50 a day to start" className={`${inputCls} mt-3`} />
+      </ActionForm>
+    </Card>
+  );
+}
+
+function planSteps(r: AdvisorReport, wsId: string, reportId: string, impls: Map<number, ImplRow>): FlowStep[] {
+  const steps: FlowStep[] = [];
+  steps.push({
+    title: "where you stand",
+    body: (
+      <div className="space-y-4">
+        <Card className="flex items-center gap-5">
+          <div className="text-6xl font-bold">{r.score}<span className="text-xl text-muted">/100</span></div>
+          <p className="text-lg">{r.headline}</p>
         </Card>
-      )}
-      <Card>
-        <h2 className="font-semibold">Do next</h2>
-        <ol className="mt-3 space-y-3">
-          {r.actions.map((a, i) => (
-            <li key={i} className="text-sm">
-              <div className="flex flex-wrap items-center gap-2"><b>{i + 1}. {a.title}</b><Pill v={a.impact} /><span className="text-xs text-muted">{a.area} · {a.effort} · {a.when}</span></div>
-              <p className="mt-1 text-muted">{a.detail}</p>
-            </li>
+        {r.vsTargets.length > 0 && (
+          <Card>
+            <h3 className="font-semibold">Against your targets</h3>
+            <table className="mt-2 w-full text-sm">
+              <tbody className="divide-y divide-line">
+                {r.vsTargets.map((t) => (
+                  <tr key={t.metric}><td className="py-2">{t.metric}</td><td className="text-muted">target {t.target}</td><td>{t.actual}</td><td className="text-right"><Pill v={t.status} /></td></tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        )}
+        {r.wins.length > 0 && (
+          <Card>
+            <h3 className="font-semibold">Working well</h3>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{r.wins.map((w, i) => <li key={i}>{w}</li>)}</ul>
+          </Card>
+        )}
+        <p className="text-sm text-muted">Next you&apos;ll go through the {r.actions.length} actions one at a time. Approve one by clicking Implement and it gets done for you.</p>
+      </div>
+    ),
+  });
+  if (r.problems.length)
+    steps.push({
+      title: "what's holding you back",
+      body: (
+        <div className="space-y-3">
+          {r.problems.map((p, i) => (
+            <Card key={i}>
+              <div className="flex items-center gap-2"><Pill v={p.impact} /><b>{p.issue}</b></div>
+              <p className="mt-1 text-sm text-muted">{p.evidence}</p>
+            </Card>
           ))}
-        </ol>
-      </Card>
-      <div className="grid gap-4 md:grid-cols-2">
+        </div>
+      ),
+    });
+  r.actions.forEach((a, i) => {
+    const impl = impls.get(i);
+    steps.push({
+      title: a.title,
+      tag: `${a.impact} impact · ${a.area}`,
+      done: impl?.status === "done",
+      body: (
         <Card>
-          <h2 className="font-semibold">Problems</h2>
-          <ul className="mt-2 space-y-2 text-sm">
-            {r.problems.map((p, i) => <li key={i}><Pill v={p.impact} /> {p.issue}<div className="text-muted">{p.evidence}</div></li>)}
-          </ul>
+          <div className="flex flex-wrap gap-2 text-xs">
+            <Pill v={a.impact} />
+            <span className="rounded-full bg-black/[0.05] px-2 py-0.5">{a.area}</span>
+            <span className="rounded-full bg-black/[0.05] px-2 py-0.5">{a.effort}</span>
+            <span className="rounded-full bg-black/[0.05] px-2 py-0.5">{a.when}</span>
+          </div>
+          <p className="mt-3">{a.detail}</p>
+          <div className="mt-4 border-t border-line pt-3">
+            <ImplementBlock wsId={wsId} source="advisor" sourceId={reportId} index={i} impl={impl}>
+              {(a.area === "Google Ads" || a.area === "Meta Ads") && (
+                <ActionForm inline action={createDraftAction.bind(null, wsId, reportId)} submitLabel={`Build as paused ${a.area === "Google Ads" ? "Google" : "Meta"} campaign`} pendingLabel="Building campaign… (1-2 minutes)">
+                  <input type="hidden" name="scope" value={a.area === "Google Ads" ? "google" : "meta"} />
+                  <input type="hidden" name="note" value={`Build only what this action needs: ${a.title}. ${a.detail}`} />
+                </ActionForm>
+              )}
+            </ImplementBlock>
+          </div>
+        </Card>
+      ),
+    });
+  });
+  steps.push({
+    title: "budget and content",
+    body: (
+      <div className="space-y-4">
+        <Card>
+          <h3 className="font-semibold">Budget</h3>
+          <p className="mt-1 text-sm">{r.budget.recommendation}</p>
+          <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-black/10">
+            <div className="bg-ink" style={{ width: `${r.budget.googlePercent}%` }} />
+          </div>
+          <div className="mt-1 flex justify-between text-xs text-muted"><span>Google {r.budget.googlePercent}%</span><span>Meta {r.budget.metaPercent}%</span></div>
         </Card>
         <Card>
-          <h2 className="font-semibold">Working well</h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{r.wins.map((w, i) => <li key={i}>{w}</li>)}</ul>
-          <h2 className="mt-4 font-semibold">Budget</h2>
-          <p className="mt-1 text-sm">{r.budget.recommendation} <span className="text-muted">({r.budget.googlePercent}% Google / {r.budget.metaPercent}% Meta)</span></p>
-        </Card>
-        <Card>
-          <h2 className="font-semibold">Content to make next</h2>
+          <h3 className="font-semibold">Content to make next</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{r.contentIdeas.map((c, i) => <li key={i}>{c}</li>)}</ul>
         </Card>
-        <Card>
-          <h2 className="font-semibold">Find out</h2>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{r.questions.map((q, i) => <li key={i}>{q}</li>)}</ul>
-        </Card>
+        {r.questions.length > 0 && (
+          <Card>
+            <h3 className="font-semibold">Find out</h3>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{r.questions.map((q, i) => <li key={i}>{q}</li>)}</ul>
+          </Card>
+        )}
       </div>
-    </div>
-  );
+    ),
+  });
+  steps.push({ title: "build the campaigns", body: <BuildCampaigns wsId={wsId} reportId={reportId} /> });
+  return steps;
 }
 
 async function AdvisorContent({ params }: { params: PageProps<"/app/[ws]/advisor">["params"] }) {
@@ -74,35 +141,25 @@ async function AdvisorContent({ params }: { params: PageProps<"/app/[ws]/advisor
   const { ws } = await requireWorkspace(wsId);
   const reports = await listReports(ws.id);
   const [latest, ...older] = reports;
+  const impls = latest ? await listImplementations(ws.id, "advisor", latest.id) : new Map<number, ImplRow>();
   return (
-    <div className="mx-auto max-w-5xl px-6 py-10">
-      <h1 className="text-4xl font-bold lowercase tracking-tight">advisor.</h1>
-      <p className="mt-2 text-muted">Reads the brief, targets, lead pipeline, ad results and content, then writes a 30-day improvement plan.</p>
-      <ActionForm action={generateAdviceAction.bind(null, ws.id)} submitLabel={latest ? "Refresh the plan" : "Write my plan"} pendingLabel="Reviewing everything… (about a minute)" className="mt-4" />
+    <div className="mx-auto max-w-6xl px-6 py-10">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-4xl font-bold lowercase tracking-tight">advisor.</h1>
+          <p className="mt-2 text-muted">
+            {latest ? `Your 30-day plan, written ${fmtDate(latest.created_at)}.` : "Reads the brief, targets, lead pipeline, ad results and content, then writes a 30-day improvement plan."}
+          </p>
+        </div>
+        <ActionForm action={generateAdviceAction.bind(null, ws.id)} submitLabel={latest ? "Write a fresh plan" : "Write my plan"} pendingLabel="Reviewing everything… (about a minute)" />
+      </div>
       {latest ? (
-        <>
-          <p className="mt-6 text-xs text-muted">Written {fmtDate(latest.created_at)}</p>
-          <Card className="mt-4">
-            <h2 className="font-semibold">Put this plan into action</h2>
-            <p className="mt-1 text-sm text-muted">
-              Turns the plan into ready-to-review Google Search and Meta campaigns. You check them on the Campaigns page, then push them to your ad accounts paused. Nothing spends until you switch them on there.
-            </p>
-            <ActionForm action={createDraftAction.bind(null, ws.id, latest.id)} submitLabel="Build the campaigns" pendingLabel="Building campaigns… (1-2 minutes)" className="mt-3">
-              <div className="flex flex-wrap gap-4 text-sm">
-                <label className="flex items-center gap-2"><input type="radio" name="scope" value="both" defaultChecked /> Google and Meta</label>
-                <label className="flex items-center gap-2"><input type="radio" name="scope" value="google" /> Google only</label>
-                <label className="flex items-center gap-2"><input type="radio" name="scope" value="meta" /> Meta only</label>
-              </div>
-              <textarea name="note" rows={2} placeholder="Anything to add? e.g. focus on UAE and Saudi, USD 50 a day to start" className={`${inputCls} mt-3`} />
-            </ActionForm>
-          </Card>
-          <Report r={latest.report} />
-        </>
+        <StepFlow key={latest.id} id={`advisor:${latest.id}`} steps={planSteps(latest.report, ws.id, latest.id, impls)} />
       ) : (
         <p className="mt-6 text-sm text-muted">No plan yet.</p>
       )}
       {older.length > 0 && (
-        <details className="mt-8 text-sm">
+        <details className="mt-10 text-sm">
           <summary className="cursor-pointer text-muted">Earlier plans ({older.length})</summary>
           <ul className="mt-2 space-y-1">{older.map((o) => <li key={o.id}>{fmtDate(o.created_at)}: {o.report.headline}</li>)}</ul>
         </details>
