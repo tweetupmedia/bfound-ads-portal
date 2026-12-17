@@ -98,7 +98,8 @@ Review this business's performance marketing and write an improvement plan for t
 
 const SYSTEM = `You are the senior performance marketing strategist on this company's in-house team, running its own Google Ads and Meta Ads for lead generation and sales. You advise plainly and specifically: name the campaign, the number and the change. You never invent data.`;
 
-export async function generateAdvice(ws: Workspace, userId: string) {
+/** userId is null when the weekly job writes the plan. */
+export async function generateAdvice(ws: Workspace, userId: string | null) {
   const snapshot = await takeSnapshot(ws);
   const client = new Anthropic();
   const stream = client.beta.messages.stream({

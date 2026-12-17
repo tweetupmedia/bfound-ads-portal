@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { STAGES, SOURCES, leadStats, listLeads, requireWorkspace, sourceLabel, stageLabel } from "@/lib/crm";
+import { STAGES, SOURCES, leadStats, listLeads, replyStats, requireWorkspace, sourceLabel, stageLabel, minsLabel } from "@/lib/crm";
+import { companyName } from "@/lib/company";
 import { addLeadAction, setStageAction } from "../../actions";
 import ActionForm from "@/components/ActionForm";
 import StageSelect from "@/components/StageSelect";
-import { Card, EmptyState, Field, StagePill, fmtDate, inputCls } from "@/components/ui";
+import { Card, EmptyState, Field, StagePill, WaitBadge, fmtDate, inputCls } from "@/components/ui";
 import ContactButtons from "@/components/ContactButtons";
 
 export default async function LeadsPage({ params, searchParams }: PageProps<"/app/[ws]/leads">) {
@@ -13,7 +14,11 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/ap
   const view = one(sp.view) === "list" ? "list" : "board";
   const filters = { stage: one(sp.stage), source: one(sp.source), q: one(sp.q) };
   const { ws } = await requireWorkspace(wsId);
-  const [leads, stats] = await Promise.all([listLeads(ws.id, filters), leadStats(ws.id)]);
+  const [leads, stats, reply] = await Promise.all([listLeads(ws.id, filters), leadStats(ws.id), replyStats(ws.id)]);
+  const waText = (name: string) => {
+    const first = name.split(" ")[0];
+    return `${first && !/lead/i.test(first) ? `Hi ${first}` : "Hi"}, thanks for getting in touch with ${companyName()}. When is a good time for a quick call about what you need?`;
+  };
   const base = `/app/${ws.id}/leads`;
   const qs = (v: string) => {
     const p = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, x]) => x)), view: v });
@@ -32,7 +37,11 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/ap
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
         <Card><div className="text-sm text-muted">Total leads</div><div className="text-3xl font-bold">{stats.total}</div></Card>
-        <Card><div className="text-sm text-muted">Last 30 days</div><div className="text-3xl font-bold">{stats.last30}</div></Card>
+        <Card>
+          <div className="text-sm text-muted">Reply speed (7 days)</div>
+          <div className="text-3xl font-bold">{reply.medianMins == null ? "–" : minsLabel(reply.medianMins)}</div>
+          <div className="text-xs text-muted">{reply.waiting ? `${reply.waiting} waiting now` : "nobody waiting"} · {stats.last30} leads in 30 days</div>
+        </Card>
         <Card>
           <div className="text-sm text-muted">Won</div>
           <div className="text-3xl font-bold">{stats.wonCount}</div>
@@ -101,10 +110,13 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/ap
                   <div className="font-medium">{l.name}</div>
                   <div className="truncate text-xs text-muted">{sourceLabel(l.source)}{l.campaign ? ` · ${l.campaign}` : ""} · {fmtDate(l.created_at)}</div>
                 </Link>
-                <StagePill stage={l.stage} label={stageLabel(l.stage)} />
+                <span className="flex flex-col items-end gap-1">
+                  <StagePill stage={l.stage} label={stageLabel(l.stage)} />
+                  {l.stage === "new" && <WaitBadge since={l.created_at} small />}
+                </span>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <ContactButtons phone={l.phone} email={l.email} />
+                <ContactButtons phone={l.phone} email={l.email} waText={waText(l.name)} />
                 <span className="ml-auto"><StageSelect action={setStageAction.bind(null, ws.id, l.id)} stage={l.stage} stages={STAGES} /></span>
               </div>
             </li>
@@ -125,7 +137,8 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/ap
                     <div key={l.id} className="rounded-xl border border-line bg-white p-3">
                       <Link href={`${base}/${l.id}`} className="font-medium hover:underline">{l.name}</Link>
                       <div className="truncate text-xs text-muted">{sourceLabel(l.source)}{l.campaign ? ` · ${l.campaign}` : ""}</div>
-                      <div className="mt-2"><ContactButtons phone={l.phone} email={l.email} small /></div>
+                      {l.stage === "new" && <div className="mt-1"><WaitBadge since={l.created_at} small /></div>}
+                      <div className="mt-2"><ContactButtons phone={l.phone} email={l.email} small waText={waText(l.name)} /></div>
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <StageSelect action={setStageAction.bind(null, ws.id, l.id)} stage={l.stage} stages={STAGES} />
                         <span className="text-[11px] text-muted">{fmtDate(l.created_at)}</span>
@@ -150,7 +163,7 @@ export default async function LeadsPage({ params, searchParams }: PageProps<"/ap
                   <td className="p-3 text-muted">{[l.email, l.phone].filter(Boolean).join(" · ")}</td>
                   <td className="p-3">{sourceLabel(l.source)}</td>
                   <td className="p-3 text-muted">{l.campaign ?? ""}</td>
-                  <td className="p-3"><StagePill stage={l.stage} label={stageLabel(l.stage)} /></td>
+                  <td className="p-3"><span className="flex flex-wrap items-center gap-1"><StagePill stage={l.stage} label={stageLabel(l.stage)} />{l.stage === "new" && <WaitBadge since={l.created_at} small />}</span></td>
                   <td className="p-3 text-muted">{fmtDate(l.created_at)}</td>
                 </tr>
               ))}

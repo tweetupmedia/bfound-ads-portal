@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { STAGES, SOURCES, getLead, listActivities, requireWorkspace, sourceLabel, stageLabel } from "@/lib/crm";
+import { STAGES, SOURCES, getLead, listActivities, requireWorkspace, sourceLabel, stageLabel, minsLabel } from "@/lib/crm";
+import { companyName } from "@/lib/company";
 import { addNoteAction, setStageAction, updateLeadAction } from "../../../actions";
 import ActionForm from "@/components/ActionForm";
 import StageSelect from "@/components/StageSelect";
-import { Card, Field, StagePill, fmtDate, inputCls } from "@/components/ui";
+import { Card, Field, StagePill, WaitBadge, fmtDate, inputCls } from "@/components/ui";
 
 export default async function LeadPage({ params }: PageProps<"/app/[ws]/leads/[lead]">) {
   const { ws: wsId, lead: leadId } = await params;
@@ -12,6 +13,9 @@ export default async function LeadPage({ params }: PageProps<"/app/[ws]/leads/[l
   const lead = await getLead(ws.id, leadId);
   if (!lead) notFound();
   const activities = await listActivities(lead.id);
+  const first = lead.name.split(" ")[0];
+  const waText = `${first && !/lead/i.test(first) ? `Hi ${first}` : "Hi"}, thanks for getting in touch with ${companyName()}. When is a good time for a quick call about what you need?`;
+  const replyMins = lead.first_reply_at ? (new Date(lead.first_reply_at).getTime() - new Date(lead.created_at).getTime()) / 60000 : null;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
@@ -20,14 +24,22 @@ export default async function LeadPage({ params }: PageProps<"/app/[ws]/leads/[l
         <h1 className="text-3xl font-bold tracking-tight">{lead.name}</h1>
         <StagePill stage={lead.stage} label={stageLabel(lead.stage)} />
         <StageSelect action={setStageAction.bind(null, ws.id, lead.id)} stage={lead.stage} stages={STAGES} />
+        {lead.stage === "new" && <WaitBadge since={lead.created_at} />}
+        {replyMins != null && <span className="text-xs text-muted">first reply after {minsLabel(replyMins)}</span>}
       </div>
       <p className="mt-1 text-sm text-muted">
         {sourceLabel(lead.source)}{lead.campaign ? ` · ${lead.campaign}` : ""}{lead.ad ? ` · ${lead.ad}` : ""} · received {fmtDate(lead.created_at)}
       </p>
       <div className="mt-3 flex flex-wrap gap-2 text-sm">
         {lead.phone && <a href={`tel:${lead.phone}`} className="rounded-full border border-line px-3 py-1">Call {lead.phone}</a>}
-        {lead.phone && <a href={`https://wa.me/${lead.phone.replace(/[^\d]/g, "")}`} target="_blank" rel="noreferrer" className="rounded-full border border-line px-3 py-1">WhatsApp</a>}
+        {lead.phone && <a href={`https://wa.me/${lead.phone.replace(/[^\d]/g, "")}?text=${encodeURIComponent(waText)}`} target="_blank" rel="noreferrer" className="rounded-full border border-line px-3 py-1">WhatsApp (reply ready)</a>}
         {lead.email && <a href={`mailto:${lead.email}`} className="rounded-full border border-line px-3 py-1">Email {lead.email}</a>}
+        {lead.stage === "new" && (
+          <form action={setStageAction.bind(null, ws.id, lead.id)}>
+            <input type="hidden" name="stage" value="contacted" />
+            <button className="rounded-full bg-ink px-4 py-1 font-semibold text-white">✓ Mark as contacted</button>
+          </form>
+        )}
       </div>
 
       <div className="mt-8 grid gap-6 md:grid-cols-[1fr_1.2fr]">

@@ -136,4 +136,16 @@ export const SCHEMA: string[] = [
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE INDEX IF NOT EXISTS bf_impl_src_idx ON bf_implementations (workspace_id, source, source_id)`,
+  // Engagement (2026-12): reply timer, when a fix was done, one-tap Google changes, background jobs.
+  `ALTER TABLE bf_leads ADD COLUMN IF NOT EXISTS first_reply_at timestamptz`,
+  `ALTER TABLE bf_implementations ADD COLUMN IF NOT EXISTS done_at timestamptz`,
+  `ALTER TABLE bf_implementations ADD COLUMN IF NOT EXISTS applied jsonb`,
+  `CREATE TABLE IF NOT EXISTS bf_job_runs (
+    name text NOT NULL,
+    period text NOT NULL,
+    status text NOT NULL,
+    detail text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (name, period)
+  )`,
 ];

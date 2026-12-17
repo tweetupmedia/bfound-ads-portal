@@ -42,7 +42,13 @@ export default function ActionForm({
   /** No top margin, for a row of buttons */
   inline?: boolean;
 }) {
-  const [state, formAction, pending] = useActionState(action, undefined);
+  // The "nice work" moment is shown by <CelebrateHost> in the layout, so it survives this form
+  // disappearing in the same refresh (e.g. "Apply" is replaced by the applied result).
+  const [state, formAction, pending] = useActionState(async (s: ActionState, f: FormData) => {
+    const r = await action(s, f);
+    if (r?.celebrate) window.dispatchEvent(new CustomEvent("celebrate", { detail: r.celebrate }));
+    return r;
+  }, undefined);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (resetOnSuccess && state?.ok) ref.current?.reset();
@@ -61,7 +67,7 @@ export default function ActionForm({
         </button>
         {pending && long && <Waiting label={pendingLabel} long />}
         {!pending && state?.error && <span className="text-sm text-red-600">{state.error}</span>}
-        {!pending && state?.ok && <span className="text-sm text-green-700">{state.ok}</span>}
+        {!pending && state?.ok && !state.celebrate && <span className="text-sm text-green-700">{state.ok}</span>}
       </div>
     </form>
   );

@@ -20,7 +20,7 @@ async function claim(wsId: string | null, platform: string, externalId: string) 
   const rows = await query<{ id: string }>(
     `INSERT INTO bf_lead_sync_events (id, workspace_id, platform, external_id, status) VALUES ($1,$2,$3,$4,'received')
      ON CONFLICT (platform, external_id) DO UPDATE SET status='received', workspace_id=EXCLUDED.workspace_id
-       WHERE lead_sync_events.status IN ('failed','no_workspace') RETURNING id`,
+       WHERE bf_lead_sync_events.status IN ('failed','no_workspace') RETURNING id`,
     [randomUUID(), wsId, platform, externalId],
   );
   return rows.length > 0;

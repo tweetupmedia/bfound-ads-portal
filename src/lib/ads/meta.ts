@@ -93,12 +93,12 @@ export async function metaPost<T = { id: string }>(token: string, path: string, 
   return graph<T>("POST", path, token, params);
 }
 
-export async function metaInsights(token: string, accountId: string) {
+export async function metaInsights(token: string, accountId: string, datePreset: "last_7d" | "last_30d" = "last_30d") {
   const j = await graph<{
     data: { campaign_id: string; campaign_name: string; spend: string; clicks: string; impressions: string; actions?: { action_type: string; value: string }[] }[];
   }>("GET", `act_${accountId}/insights`, token, {
     level: "campaign",
-    date_preset: "last_30d",
+    date_preset: datePreset,
     fields: "campaign_id,campaign_name,spend,clicks,impressions,actions",
     limit: 200,
   });

@@ -3,6 +3,7 @@ import { query } from "./db";
 import type { AdvisorReport } from "./advisor";
 import type { Implementation } from "./implement";
 import type { Platform, LaunchSummary } from "./ads/connections";
+import { actionPoints, movedScore } from "./score";
 
 export interface SetupStep {
   label: string;
@@ -41,8 +42,13 @@ export async function planProgress(wsId: string) {
     [wsId, r.id],
   );
   const st = new Map(impls.map((i) => [i.item_index, i.status]));
-  const actions = r.report.actions.map((a, i) => ({ ...a, index: i, status: (st.get(i) ?? "todo") as "todo" | "ready" | "done" }));
-  return { report: r, actions, done: actions.filter((a) => a.status === "done").length, total: actions.length };
+  // "prepared" packs were made in the background but nobody has approved them yet: still to do.
+  const actions = r.report.actions.map((a, i) => {
+    const s = st.get(i);
+    return { ...a, index: i, status: (s === "ready" || s === "done" ? s : "todo") as "todo" | "ready" | "done" };
+  });
+  const score = movedScore(r.report.score, actions.filter((a) => a.status === "done").map((a) => actionPoints(a.impact)));
+  return { report: r, actions, done: actions.filter((a) => a.status === "done").length, total: actions.length, score };
 }
 
 export async function setupSteps(ws: { id: string; intake_id: string | null }): Promise<SetupStep[]> {
@@ -92,7 +98,7 @@ export function listApproved(wsId: string) {
      FROM bf_implementations i
      LEFT JOIN bf_content_items c ON i.source='audit' AND c.id=i.source_id
      LEFT JOIN bf_advisor_reports r ON i.source='advisor' AND r.id=i.source_id
-     WHERE i.workspace_id=$1 ORDER BY i.created_at DESC`,
+     WHERE i.workspace_id=$1 AND i.status<>'prepared' ORDER BY i.created_at DESC`,
     [wsId],
   );
 }

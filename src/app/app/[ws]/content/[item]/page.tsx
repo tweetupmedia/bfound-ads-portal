@@ -5,7 +5,8 @@ import { getContent } from "@/lib/content";
 import { KINDS, type AdCreatives, type Calendar, type ProfileAudit } from "@/lib/content-schema";
 import { setContentStatusAction } from "../../../actions";
 import CopyButton from "@/components/CopyButton";
-import { Card, fmtDate } from "@/components/ui";
+import { Card, ScoreBadge, fmtDate } from "@/components/ui";
+import { AUDIT_FIX_POINTS, movedScore } from "@/lib/score";
 import ImplementBlock from "@/components/ImplementBlock";
 import StepFlow, { type FlowStep } from "@/components/StepFlow";
 import { listImplementations, type ImplRow } from "@/lib/implement";
@@ -22,12 +23,14 @@ function H({ children }: { children: React.ReactNode }) {
 
 function AuditView({ d, wsId, itemId, impls }: { d: ProfileAudit; wsId: string; itemId: string; impls: Map<number, ImplRow> }) {
   const steps: FlowStep[] = [];
+  const doneFixes = d.fixesBeforeAds.filter((_, i) => impls.get(i)?.status === "done").length;
+  const score = movedScore(d.overallScore, Array(doneFixes).fill(AUDIT_FIX_POINTS));
   steps.push({
     title: "your score",
     body: (
       <div className="space-y-4">
         <Card className="flex flex-wrap items-center gap-6">
-          <div className="text-6xl font-bold">{d.overallScore}<span className="text-xl text-muted">/100</span></div>
+          <ScoreBadge base={score.base} now={score.now} />
           <p className="flex-1 text-lg">{d.verdict}</p>
         </Card>
         <div className="grid gap-3 md:grid-cols-2">

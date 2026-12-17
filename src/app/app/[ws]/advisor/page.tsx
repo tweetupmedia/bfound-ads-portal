@@ -3,7 +3,8 @@ import { requireWorkspace } from "@/lib/crm";
 import { listReports, type AdvisorReport } from "@/lib/advisor";
 import { createDraftAction, generateAdviceAction } from "../../ads-actions";
 import ActionForm from "@/components/ActionForm";
-import { Card, EmptyState, PageSkeleton, ProgressRing, fmtDate, inputCls } from "@/components/ui";
+import { Card, EmptyState, PageSkeleton, ProgressRing, ScoreBadge, Sparkline, fmtDate, inputCls } from "@/components/ui";
+import { actionPoints, movedScore, scoreHistory } from "@/lib/score";
 import ImplementBlock from "@/components/ImplementBlock";
 import StepFlow, { type FlowStep } from "@/components/StepFlow";
 import { listImplementations, type ImplRow } from "@/lib/implement";
@@ -32,15 +33,23 @@ function BuildCampaigns({ wsId, reportId }: { wsId: string; reportId: string }) 
   );
 }
 
-function planSteps(r: AdvisorReport, wsId: string, reportId: string, impls: Map<number, ImplRow>): FlowStep[] {
+function planSteps(r: AdvisorReport, wsId: string, reportId: string, impls: Map<number, ImplRow>, history: { score: number; created_at: string }[]): FlowStep[] {
   const steps: FlowStep[] = [];
+  const score = movedScore(r.score, r.actions.filter((_, i) => impls.get(i)?.status === "done").map((a) => actionPoints(a.impact)));
+  const trend = history.map((h) => h.score);
   steps.push({
     title: "where you stand",
     body: (
       <div className="space-y-4">
-        <Card className="flex items-center gap-5">
-          <div className="text-6xl font-bold">{r.score}<span className="text-xl text-muted">/100</span></div>
-          <p className="text-lg">{r.headline}</p>
+        <Card className="flex flex-wrap items-center gap-5">
+          <ScoreBadge base={score.base} now={score.now} />
+          <p className="min-w-0 flex-1 text-lg">{r.headline}</p>
+          {trend.length > 1 && (
+            <div className="text-right">
+              <Sparkline values={trend} />
+              <div className="text-[11px] text-muted">last {trend.length} plans: {trend[0]} → {trend[trend.length - 1]}</div>
+            </div>
+          )}
         </Card>
         {r.vsTargets.length > 0 && (
           <Card>
@@ -60,7 +69,7 @@ function planSteps(r: AdvisorReport, wsId: string, reportId: string, impls: Map<
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{r.wins.map((w, i) => <li key={i}>{w}</li>)}</ul>
           </Card>
         )}
-        <p className="text-sm text-muted">Next you&apos;ll go through the {r.actions.length} actions one at a time. Approve one by clicking Implement and it gets done for you.</p>
+        <p className="text-sm text-muted">Next you&apos;ll go through the {r.actions.length} actions one at a time. Each finished one adds to the score (up to +{r.actions.reduce((a, x) => a + actionPoints(x.impact), 0)}), and the next plan re-measures it. A fresh plan is written every Monday.</p>
       </div>
     ),
   });
@@ -142,7 +151,7 @@ async function AdvisorContent({ params, searchParams }: { params: PageProps<"/ap
   const { ws } = await requireWorkspace(wsId);
   const reports = await listReports(ws.id);
   const [latest, ...older] = reports;
-  const impls = latest ? await listImplementations(ws.id, "advisor", latest.id) : new Map<number, ImplRow>();
+  const [impls, history] = await Promise.all([latest ? listImplementations(ws.id, "advisor", latest.id) : new Map<number, ImplRow>(), scoreHistory(ws.id)]);
   // ?step=<action index> (from the home page) opens that action: it sits after "where you stand" and, if any, "what's holding you back".
   const actionIdx = typeof sp.step === "string" && /^\d+$/.test(sp.step) ? Number(sp.step) : null;
   const startAt = latest && actionIdx !== null && actionIdx < latest.report.actions.length ? 1 + (latest.report.problems.length ? 1 : 0) + actionIdx : undefined;
@@ -162,7 +171,7 @@ async function AdvisorContent({ params, searchParams }: { params: PageProps<"/ap
         <ActionForm action={generateAdviceAction.bind(null, ws.id)} submitLabel={latest ? "Write a fresh plan" : "Write my plan"} pendingLabel="Reviewing everything… (about a minute)" />
       </div>
       {latest ? (
-        <StepFlow key={`${latest.id}:${startAt ?? ""}`} id={`advisor:${latest.id}`} startAt={startAt} summaryHref={`/app/${ws.id}/summary`} steps={planSteps(latest.report, ws.id, latest.id, impls)} />
+        <StepFlow key={`${latest.id}:${startAt ?? ""}`} id={`advisor:${latest.id}`} startAt={startAt} summaryHref={`/app/${ws.id}/summary`} steps={planSteps(latest.report, ws.id, latest.id, impls, history)} />
       ) : (
         <div className="mt-6">
           <EmptyState title="no plan yet." text="Click “Write my plan” above. The Advisor reads your brief, leads, ad results and content, then writes a 30-day plan you go through one step at a time." />
@@ -171,7 +180,7 @@ async function AdvisorContent({ params, searchParams }: { params: PageProps<"/ap
       {older.length > 0 && (
         <details className="mt-10 text-sm">
           <summary className="cursor-pointer text-muted">Earlier plans ({older.length})</summary>
-          <ul className="mt-2 space-y-1">{older.map((o) => <li key={o.id}>{fmtDate(o.created_at)}: {o.report.headline}</li>)}</ul>
+          <ul className="mt-2 space-y-1">{older.map((o) => <li key={o.id}>{fmtDate(o.created_at)} · <b>{o.report.score}/100</b>: {o.report.headline}</li>)}</ul>
         </details>
       )}
     </div>
