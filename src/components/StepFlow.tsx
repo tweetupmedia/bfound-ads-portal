@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface FlowStep {
   title: string;
@@ -40,6 +40,21 @@ export default function StepFlow({
     window.localStorage.setItem(key, String(next));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+  // "Next" on the celebration toast: open the next step that still needs doing.
+  const latest = useRef({ i, steps, go });
+  useEffect(() => {
+    latest.current = { i, steps, go };
+  });
+  useEffect(() => {
+    const onNext = () => {
+      const { i: cur, steps: all, go: to } = latest.current;
+      const after = all.findIndex((t, n) => n > cur && t.done === false);
+      const any = all.findIndex((t) => t.done === false);
+      to(after >= 0 ? after : any >= 0 ? any : cur + 1);
+    };
+    window.addEventListener("flow:next-open", onNext);
+    return () => window.removeEventListener("flow:next-open", onNext);
+  }, []);
   const doneCount = steps.filter((s) => s.done).length;
   const trackable = steps.filter((s) => s.done !== undefined).length;
   const complete = trackable > 0 && doneCount === trackable;

@@ -3,6 +3,9 @@ import { requireWorkspace } from "@/lib/crm";
 import { teamEmails } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { Card } from "@/components/ui";
+import ActionForm from "@/components/ActionForm";
+import { alertRecipients } from "@/lib/notify";
+import { sendDigestNowAction, testAlertAction } from "../../engagement-actions";
 
 // What is switched on. Only shows whether each key is set, never its value.
 function setupChecks() {
@@ -24,6 +27,8 @@ function setupChecks() {
       ok: has("GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET"),
       need: "GOOGLE_ADS_CLIENT_ID, GOOGLE_ADS_CLIENT_SECRET",
     },
+    { name: "Email alerts and Monday digest", ok: has("RESEND_API_KEY"), need: "RESEND_API_KEY (from resend.com)" },
+    { name: "Weekly plan and digest schedule", ok: has("CRON_SECRET"), need: "CRON_SECRET" },
   ];
 }
 
@@ -60,6 +65,22 @@ export default async function SettingsPage({ params }: PageProps<"/app/[ws]/sett
             </li>
           ))}
         </ul>
+      </Card>
+
+      <Card className="mt-6">
+        <h2 className="font-semibold">Alerts and weekly digest</h2>
+        <p className="mt-1 text-sm text-muted">
+          Each new lead from a form is emailed to the team straight away, with one-tap WhatsApp and call buttons. Every Monday
+          morning the Advisor writes a fresh plan and a short digest of the week is emailed.
+        </p>
+        <p className="mt-2 text-sm">
+          Sent to: {alertRecipients().length ? alertRecipients().join(", ") : <span className="text-muted">nobody yet</span>}
+          <span className="block text-xs text-muted">Set with <code>ALERT_EMAILS</code> in Vercel (comma-separated), otherwise everyone on <code>TEAM_EMAILS</code>.</span>
+        </p>
+        <div className="mt-2 flex flex-wrap gap-x-6">
+          <ActionForm action={testAlertAction.bind(null, ws.id)} submitLabel="Send a test alert" pendingLabel="Sending…" />
+          <ActionForm action={sendDigestNowAction.bind(null, ws.id)} submitLabel="Send this week's digest now" pendingLabel="Sending…" />
+        </div>
       </Card>
 
       <Card className="mt-6">

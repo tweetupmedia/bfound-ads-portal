@@ -48,6 +48,8 @@ export interface Lead {
   stage: StageId;
   value: string | null;
   message: string | null;
+  /** When someone first moved the lead on from "new": the reply timer stops here. */
+  first_reply_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -146,6 +148,16 @@ export async function createLead(wsId: string, input: NewLead, userId: string | 
     ],
   );
   await addActivity(id, userId, "created", `Lead came in from ${sourceLabel(source)}`);
+  // Leads that arrive by themselves (forms, webhooks) alert the team straight away.
+  if (!userId) {
+    try {
+      const { notifyNewLead } = await import("./notify");
+      const r = await notifyNewLead(lead);
+      if (!r.sent && process.env.RESEND_API_KEY) console.error("New lead alert not sent:", r.reason);
+    } catch (e) {
+      console.error("New lead alert failed", e);
+    }
+  }
   return lead;
 }
 
@@ -175,7 +187,12 @@ export async function getLead(wsId: string, leadId: string) {
 export async function setStage(wsId: string, leadId: string, stage: StageId, userId: string) {
   const lead = await getLead(wsId, leadId);
   if (!lead || lead.stage === stage) return;
-  await query(`UPDATE bf_leads SET stage = $1, updated_at = now() WHERE id = $2`, [stage, leadId]);
+  await query(
+    `UPDATE bf_leads SET stage = $1, updated_at = now(),
+       first_reply_at = CASE WHEN first_reply_at IS NULL AND $1 <> 'new' THEN now() ELSE first_reply_at END
+     WHERE id = $2`,
+    [stage, leadId],
+  );
   await addActivity(leadId, userId, "stage", `Moved from ${stageLabel(lead.stage)} to ${stageLabel(stage)}`);
 }
 
@@ -240,3 +257,20 @@ export async function leadStats(wsId: string) {
     bySource: [...bySource.entries()].sort((a, b) => b[1] - a[1]),
   };
 }
+
+/** How fast the team replies: leads still waiting (oldest first) and the median first-reply time this week. */
+export async function replyStats(wsId: string) {
+  const [r] = await query<{ waiting: number; oldest: string | null; median_mins: number | null; replied: number }>(
+    `SELECT
+       count(*) FILTER (WHERE stage='new')::int AS waiting,
+       min(created_at) FILTER (WHERE stage='new') AS oldest,
+       (percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM first_reply_at - created_at) / 60)
+          FILTER (WHERE first_reply_at IS NOT NULL AND created_at > now() - interval '7 days'))::float AS median_mins,
+       count(*) FILTER (WHERE first_reply_at IS NOT NULL AND created_at > now() - interval '7 days')::int AS replied
+     FROM bf_leads WHERE workspace_id=$1`,
+    [wsId],
+  );
+  return { waiting: r?.waiting ?? 0, oldest: r?.oldest ?? null, medianMins: r?.median_mins ?? null, replied: r?.replied ?? 0 };
+}
+
+export { minutesSince, waitLabel, minsLabel } from "./wait";

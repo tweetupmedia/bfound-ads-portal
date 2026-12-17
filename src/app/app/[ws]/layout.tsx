@@ -3,6 +3,7 @@ import { requireWorkspace } from "@/lib/crm";
 import { navCounts } from "@/lib/overview";
 import { logoutAction } from "@/app/auth-actions";
 import WorkspaceTabs from "@/components/WorkspaceTabs";
+import { CelebrateHost } from "@/components/Celebrate";
 
 async function WorkspaceNav({ params }: { params: Promise<{ ws: string }> }) {
   const { ws: wsId } = await params;
@@ -41,6 +42,7 @@ export default function WorkspaceLayout({ children, params }: LayoutProps<"/app/
         <WorkspaceNav params={params} />
       </Suspense>
       {children}
+      <CelebrateHost />
     </>
   );
 }

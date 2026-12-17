@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { requireWorkspace } from "@/lib/crm";
 import { getBlueprint } from "@/lib/store";
@@ -102,7 +103,14 @@ export async function generateAdviceAction(wsId: string): Promise<ActionState> {
   if (!process.env.ANTHROPIC_API_KEY) return { error: "ANTHROPIC_API_KEY is not set on the server." };
   try {
     const { generateAdvice } = await import("@/lib/advisor");
-    await generateAdvice(ws, user.id);
+    const id = await generateAdvice(ws, user.id);
+    // Make every action's Implement pack in the background so each one opens instantly.
+    after(async () => {
+      const { prepareAll } = await import("@/lib/implement");
+      const { getAdvisorReportRow } = await import("@/lib/implement");
+      const rep = await getAdvisorReportRow(ws.id, id);
+      if (rep) await prepareAll(ws, "advisor", id, rep.report.actions.length);
+    });
   } catch (e) {
     console.error("Advisor failed", e);
     return { error: (e as Error).message };

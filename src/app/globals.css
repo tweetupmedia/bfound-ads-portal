@@ -38,3 +38,16 @@ body {
 /* Sideways-scrolling menu on phones without a visible scrollbar. */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* "Nice work" moment after a fix is done (Celebrate component). */
+@keyframes celebrate-pop { from { transform: translateY(16px) scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
+.celebrate-pop { animation: celebrate-pop 260ms ease-out; }
+@keyframes confetti-burst {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  100% { transform: translate(var(--x), calc(var(--y) + 120px)) rotate(var(--r)); opacity: 0; }
+}
+.confetti { position: absolute; width: 7px; height: 11px; border-radius: 2px; animation: confetti-burst 1.3s cubic-bezier(0.2, 0.7, 0.4, 1) forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .celebrate-pop, .confetti { animation: none; }
+  .confetti { display: none; }
+}

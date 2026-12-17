@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { requireWorkspace } from "@/lib/crm";
+import { minsLabel, minutesSince, replyStats, requireWorkspace, waitLabel } from "@/lib/crm";
+import { scoreHistory } from "@/lib/score";
 import { connectionToken, listConnections, type Connection } from "@/lib/ads/connections";
 import { googlePerformance, metaPerformance } from "@/lib/ads/launch";
 import { leadsByWeek, planProgress, setupSteps } from "@/lib/overview";
-import { Card, ProgressRing, Skeleton } from "@/components/ui";
+import { Card, ProgressRing, ScoreBadge, Skeleton, Sparkline } from "@/components/ui";
 
 export const maxDuration = 60;
 
@@ -55,7 +56,7 @@ async function AdNumbers({ conns }: { conns: Connection[] }) {
 export default async function HomePage({ params }: PageProps<"/app/[ws]">) {
   const { ws: wsId } = await params;
   const { ws, user } = await requireWorkspace(wsId);
-  const [steps, plan, leads, conns] = await Promise.all([setupSteps(ws), planProgress(ws.id), leadsByWeek(ws.id), listConnections(ws.id)]);
+  const [steps, plan, leads, conns, reply, history] = await Promise.all([setupSteps(ws), planProgress(ws.id), leadsByWeek(ws.id), listConnections(ws.id), replyStats(ws.id), scoreHistory(ws.id)]);
   const base = `/app/${ws.id}`;
   const setupDone = steps.filter((s) => s.done).length;
   const nextUp = plan ? plan.actions.filter((a) => a.status !== "done").slice(0, 3) : [];
@@ -76,10 +77,13 @@ export default async function HomePage({ params }: PageProps<"/app/[ws]">) {
           </Card>
         </Link>
         <Link href={`${base}/leads?stage=new`} className="block">
-          <Card className="h-full hover:border-ink">
+          <Card className={`h-full hover:border-ink ${reply.oldest && minutesSince(reply.oldest) > 60 ? "border-red-300" : ""}`}>
             <div className="text-sm text-muted">Waiting for a reply</div>
             <div className="text-4xl font-bold">{leads.newLeads}</div>
-            <div className="text-xs text-muted">{leads.newLeads ? "new leads nobody has contacted" : "everyone has been contacted"}</div>
+            <div className="text-xs text-muted">
+              {reply.oldest ? <span className={minutesSince(reply.oldest) > 60 ? "font-semibold text-red-700" : "font-semibold"}>oldest waiting {waitLabel(reply.oldest)}</span> : "everyone has been contacted"}
+              {reply.medianMins != null && ` · usual reply ${minsLabel(reply.medianMins)}`}
+            </div>
           </Card>
         </Link>
         <Link href={`${base}/advisor`} className="col-span-2 block sm:col-span-1">
@@ -88,7 +92,14 @@ export default async function HomePage({ params }: PageProps<"/app/[ws]">) {
             <div>
               <div className="text-sm text-muted">Advisor plan</div>
               <div className="font-semibold">{plan ? `${plan.done} of ${plan.total} actions done` : "No plan yet"}</div>
-              {plan && <div className="text-xs text-muted">health score {plan.report.report.score}/100</div>}
+              {plan && (
+                <div className="text-xs text-muted">
+                  health score <ScoreBadge base={plan.score.base} now={plan.score.now} size="sm" />
+                </div>
+              )}
+            </div>
+            <div className="ml-auto hidden lg:block">
+              <Sparkline values={history.map((h) => h.score)} width={64} height={28} />
             </div>
           </Card>
         </Link>

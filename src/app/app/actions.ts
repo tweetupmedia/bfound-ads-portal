@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
+import { after } from "next/server";
 import { requireUser, findUserByEmail } from "@/lib/auth";
 import { query } from "@/lib/db";
 import {
@@ -19,7 +20,15 @@ import { normalizeUrl } from "@/lib/intake";
 import { createContent, saveBrandKit, setContentStatus } from "@/lib/content";
 import { BRAND_FIELDS, KINDS, isKind, type BrandKit } from "@/lib/content-schema";
 
-export type ActionState = { error?: string; ok?: string } | undefined;
+/** celebrate: shown as a short "nice work" moment after a fix is done. */
+export interface Celebrate {
+  done: number;
+  total: number;
+  scoreFrom: number;
+  scoreTo: number;
+  next?: string;
+}
+export type ActionState = { error?: string; ok?: string; celebrate?: Celebrate } | undefined;
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const num = (f: FormData, k: string) => {
   const v = str(f, k).replace(/[, ]/g, "");
@@ -118,6 +127,17 @@ export async function generateContentAction(wsId: string, kind: string, _: Actio
       input.title ||
       (kind === "audit" ? `${input.platform || "Instagram"} audit: ${input.handle}` : kind === "creatives" ? `Ad creatives: ${input.focus || "main offer"}` : `Content calendar from ${input.start || "next week"}`);
     id = await createContent(ws, kind, title, input, user.id);
+    if (kind === "audit") {
+      const auditId = id;
+      // Make each fix's Implement pack in the background so each one opens instantly.
+      after(async () => {
+        const { prepareAll } = await import("@/lib/implement");
+        const { getContent } = await import("@/lib/content");
+        const item = await getContent(ws.id, auditId);
+        const fixes = (item?.data as { fixesBeforeAds?: unknown[] } | undefined)?.fixesBeforeAds ?? [];
+        await prepareAll(ws, "audit", auditId, fixes.length);
+      });
+    }
   } catch (e) {
     console.error("Content generation failed", e);
     return { error: e instanceof Error ? e.message : `Could not create the ${KINDS[kind].label.toLowerCase()}` };

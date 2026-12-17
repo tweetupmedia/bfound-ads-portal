@@ -167,14 +167,14 @@ export interface PerfRow {
   platformLeads: number;
 }
 
-export async function googlePerformance(refreshToken: string, customerId: string): Promise<PerfRow[]> {
+export async function googlePerformance(refreshToken: string, customerId: string, days: 7 | 30 = 30): Promise<PerfRow[]> {
   const rows = await googleSearch<{
     campaign: { name: string; status: string };
     metrics: { costMicros?: string; clicks?: string; impressions?: string; conversions?: number };
   }>(
     refreshToken,
     customerId,
-    "SELECT campaign.name, campaign.status, metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions FROM campaign WHERE segments.date DURING LAST_30_DAYS",
+    `SELECT campaign.name, campaign.status, metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions FROM campaign WHERE segments.date DURING LAST_${days}_DAYS`,
   );
   return rows.map((r) => ({
     name: r.campaign.name,
@@ -186,7 +186,7 @@ export async function googlePerformance(refreshToken: string, customerId: string
   }));
 }
 
-export async function metaPerformance(token: string, accountId: string): Promise<PerfRow[]> {
-  const rows = await metaInsights(token, accountId);
+export async function metaPerformance(token: string, accountId: string, days: 7 | 30 = 30): Promise<PerfRow[]> {
+  const rows = await metaInsights(token, accountId, days === 7 ? "last_7d" : "last_30d");
   return rows.map((r) => ({ name: r.name, status: "", spend: r.spend, clicks: r.clicks, impressions: r.impressions, platformLeads: r.leads }));
 }

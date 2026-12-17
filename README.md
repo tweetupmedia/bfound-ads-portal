@@ -56,10 +56,14 @@ Code: `src/lib/ads/google.ts`, `meta.ts` (API clients), `plan.ts` (blueprint to 
 | `META_AD_ACCOUNT_ID`, `META_PAGE_ID` | Meta | The company's ad account (`act_...`) and Facebook Page. Optional: `META_AD_ACCOUNT_NAME`, `META_PAGE_NAME`, `META_CURRENCY`. |
 | `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN` | Meta lead sync | App secret checks webhook signatures; the verify token is any string you also enter in the app's Webhooks settings (Page, `leadgen`, callback `APP_URL/api/webhooks/meta`). |
 | `META_APP_ID` | Meta (optional) | Only for the sign-in flow, if you don't use a System User token. |
+| `RESEND_API_KEY` | alerts | From resend.com. Turns on the new-lead email alert and the Monday digest. |
+| `ALERT_EMAILS` | alerts | Who gets alerts and the digest (comma-separated). Defaults to everyone on `TEAM_EMAILS`. |
+| `ALERT_FROM` | alerts | Sender, e.g. `befound ads <alerts@befoundglobal.com>` once the domain is verified in Resend. Defaults to `onboarding@resend.dev`, which only delivers to the Resend account's own email. |
+| `CRON_SECRET` | schedule | Any long random string. Vercel sends it to `/api/cron/daily` (05:00 UTC daily, see `vercel.json`). On Mondays the job writes a fresh Advisor plan and emails the digest. `?run=plan` or `?run=digest` runs one part now. |
 
 Until the Google or Meta values are set, the Campaigns page shows "not switched on yet" for that platform and everything else works.
 
-For testing against stand-in servers, `GOOGLE_ADS_API_BASE`, `GOOGLE_OAUTH_AUTH_URL`, `GOOGLE_OAUTH_TOKEN_URL`, `META_GRAPH_BASE` and `META_DIALOG_BASE` override the API hosts.
+For testing against stand-in servers, `GOOGLE_ADS_API_BASE`, `GOOGLE_OAUTH_AUTH_URL`, `GOOGLE_OAUTH_TOKEN_URL`, `META_GRAPH_BASE`, `META_DIALOG_BASE` and `RESEND_API_BASE` override the API hosts.
 
 ## Develop
 ```bash
