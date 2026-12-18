@@ -29,6 +29,7 @@ function setupChecks() {
     },
     { name: "Email alerts and Monday digest", ok: has("RESEND_API_KEY"), need: "RESEND_API_KEY (from resend.com)" },
     { name: "Weekly plan and digest schedule", ok: has("CRON_SECRET"), need: "CRON_SECRET" },
+    { name: "Competitor Meta ads (Ad Library)", ok: has("META_AD_LIBRARY_TOKEN"), need: "META_AD_LIBRARY_TOKEN (after ID check at facebook.com/ID)" },
   ];
 }
 

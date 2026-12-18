@@ -10,6 +10,7 @@ import { getBlueprint } from "./store";
 import { getBrandKit } from "./content";
 import type { Workspace } from "./crm";
 import type { AdvisorReport } from "./advisor";
+import { intelForPrompt } from "./competitors";
 
 const MODEL = "claude-opus-5-5";
 
@@ -47,6 +48,8 @@ export async function generateDraft(ws: Workspace, report: AdvisorReport, scope:
   }
   parts.push("</company>");
   parts.push(`<improvement_plan>\n${JSON.stringify({ headline: report.headline, problems: report.problems, actions: report.actions, budget: report.budget, contentIdeas: report.contentIdeas })}\n</improvement_plan>`);
+  const intel = await intelForPrompt(ws.id);
+  if (intel) parts.push(`${intel}\nUse this to stand out: match or beat competitor offers that work, avoid angles they dropped, and take the gaps. Never name competitors in ad text.`);
   const which = scope === "google" ? "Google campaigns only (leave meta.campaigns empty)" : scope === "meta" ? "Meta campaigns only (leave google.campaigns empty)" : "Google and Meta campaigns, as the plan calls for";
   const ask = `Turn the improvement plan into ${which}.${note ? `\n\nThe team adds: ${note}` : ""}`;
 
