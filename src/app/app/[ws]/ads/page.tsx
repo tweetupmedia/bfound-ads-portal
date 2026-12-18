@@ -17,10 +17,10 @@ export const maxDuration = 120;
 
 const LABEL: Record<Platform, string> = { google: "Google Ads", meta: "Meta (Facebook and Instagram)" };
 const TABS = [
-  { id: "results", label: "Results" },
-  { id: "launch", label: "Launch plan" },
-  { id: "accounts", label: "Ad accounts" },
-  { id: "history", label: "History" },
+  { id: "results", label: "How they're doing" },
+  { id: "launch", label: "Advanced builder" },
+  { id: "accounts", label: "Connections" },
+  { id: "history", label: "Created so far" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -119,7 +119,7 @@ async function Performance({ wsId, conns }: { wsId: string; conns: Connection[] 
   if (!sections.length)
     return (
       <div className="mt-4">
-        <EmptyState title="no results yet." text="Connect Google Ads or Meta and the last 30 days of spend, clicks and cost per lead show up here." href={`/app/${wsId}/ads?tab=accounts`} cta="Connect an ad account" />
+        <EmptyState title="no results yet." text="Connect Google Ads or Facebook and Instagram, and what your ads spent and the leads they brought in show up here." href={`/app/${wsId}/ads?tab=accounts`} cta="Connect an account" />
       </div>
     );
   const money = (n: number, cur: string) => `${cur} ${n.toLocaleString("en", { maximumFractionDigits: 2 })}`.trim();
@@ -135,8 +135,8 @@ async function Performance({ wsId, conns }: { wsId: string; conns: Connection[] 
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase text-muted">
                   <tr>
-                    <th className="py-2 pr-3">Campaign</th><th className="pr-3 text-right">Spend</th><th className="pr-3 text-right">Clicks</th>
-                    <th className="pr-3 text-right">Platform leads</th><th className="pr-3 text-right">CRM leads</th><th className="text-right">Cost per lead</th>
+                    <th className="py-2 pr-3">Ad</th><th className="pr-3 text-right">Spent</th><th className="pr-3 text-right">Clicks</th>
+                    <th className="pr-3 text-right">Leads (per Google/Meta)</th><th className="pr-3 text-right">Leads in portal</th><th className="text-right">Cost per lead</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -145,7 +145,7 @@ async function Performance({ wsId, conns }: { wsId: string; conns: Connection[] 
                     const best = crmLeads || r.platformLeads;
                     return (
                       <tr key={r.name}>
-                        <td className="py-2 pr-3">{r.name}{r.status && <span className="ml-2 text-xs text-muted">{r.status.toLowerCase()}</span>}</td>
+                        <td className="py-2 pr-3">{r.name}{r.status && <span className="ml-2 text-xs text-muted">{r.status === "ENABLED" ? "on" : r.status === "PAUSED" ? "off" : r.status.toLowerCase()}</span>}</td>
                         <td className="pr-3 text-right">{money(r.spend, s.currency)}</td>
                         <td className="pr-3 text-right">{r.clicks.toLocaleString("en")}</td>
                         <td className="pr-3 text-right">{Math.round(r.platformLeads)}</td>
@@ -160,7 +160,7 @@ async function Performance({ wsId, conns }: { wsId: string; conns: Connection[] 
           )}
         </div>
       ))}
-      <p className="text-xs text-muted">Last 30 days. Cost per lead uses CRM leads when their campaign name matches, otherwise the platform&apos;s own count.</p>
+      <p className="text-xs text-muted">Last 30 days. Cost per lead is what was spent divided by the leads that came in.</p>
     </div>
   );
 }
@@ -199,8 +199,11 @@ async function AdsContent({ params, searchParams }: { params: PageProps<"/app/[w
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-      <h1 className="text-4xl font-bold lowercase tracking-tight">campaigns.</h1>
-      <p className="mt-2 text-muted">{company()}&apos;s Google and Meta ad accounts. Review what will be built and push it. Everything is created paused, so nothing spends until you switch it on.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="text-4xl font-bold lowercase tracking-tight">your ads.</h1>
+        <Link href={`/app/${ws.id}/new`} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white hover:bg-black">Run an ad</Link>
+      </div>
+      <p className="mt-2 text-muted">How {company()}&apos;s ads on Google, Facebook and Instagram are doing. New ads are always created switched off, so nothing is spent until you switch them on.</p>
       {err && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{err === "not_configured" ? "That platform isn't switched on yet." : `Connection failed: ${err}`}</p>}
       {typeof sp.connected === "string" && <p className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">Connected. Pick which ad account to use.</p>}
 
@@ -241,7 +244,7 @@ async function AdsContent({ params, searchParams }: { params: PageProps<"/app/[w
           )}
         </div>
       )}
-      <p className="mt-2 text-sm text-muted">New campaigns come from the <Link className="underline" href={`/app/${ws.id}/advisor`}>Advisor</Link>: open the plan and click &quot;Build the campaigns&quot;.</p>
+      <p className="mt-3 rounded-xl bg-black/[0.04] p-3 text-sm">This page is for experts and shows every setting. The easy way is <Link className="font-semibold underline" href={`/app/${ws.id}/new`}>Run an ad</Link>. Bigger plans come from the <Link className="underline" href={`/app/${ws.id}/advisor`}>Advisor</Link>.</p>
       {draft && (
         <Card className="mt-4">
           <h3 className="font-semibold">{draft.title}</h3>
@@ -338,13 +341,13 @@ async function AdsContent({ params, searchParams }: { params: PageProps<"/app/[w
       )}
       {tab === "history" && (
         <>
-      {launches.length === 0 && <div className="mt-3"><EmptyState title="nothing pushed yet." text="Campaigns you push from the launch plan are listed here, with what was created." href={`/app/${ws.id}/ads?tab=launch`} cta="Open the launch plan" /></div>}
+      {launches.length === 0 && <div className="mt-3"><EmptyState title="nothing created yet." text="Ads you create are listed here." href={`/app/${ws.id}/new`} cta="Run an ad" /></div>}
       <ul className="mt-3 space-y-3">
         {launches.map((l) => (
           <li key={l.id}>
             <Card>
               <div className="text-sm">
-                <b>{LABEL[l.platform]}</b> · {l.status === "failed" ? <span className="text-red-600">failed</span> : "created, paused"} · {fmtDate(l.created_at)}
+                <b>{LABEL[l.platform]}</b> · {l.status === "failed" ? <span className="text-red-600">didn&apos;t work</span> : "created, switched off"} · {fmtDate(l.created_at)}
                 {l.user_name && <span className="text-muted"> · by {l.user_name}</span>}
               </div>
               {l.summary.error && <p className="mt-1 text-sm text-red-600">{l.summary.error}</p>}

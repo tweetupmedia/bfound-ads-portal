@@ -67,15 +67,11 @@ export async function setupSteps(ws: { id: string; intake_id: string | null }): 
   const envGoogle = !!(process.env.GOOGLE_ADS_REFRESH_TOKEN && process.env.GOOGLE_ADS_CUSTOMER_ID);
   const envMeta = !!(process.env.META_SYSTEM_USER_TOKEN && process.env.META_AD_ACCOUNT_ID);
   const base = `/app/${ws.id}`;
+  // A first-timer needs three things: both ad accounts connected, and a first ad made.
   return [
-    { label: "Write the strategy brief", done: !!ws.intake_id, href: ws.intake_id ? `/b/${ws.intake_id}` : "/start", hint: "Who you sell to, where, and your targets." },
-    { label: "Fill in the brand kit", done: !!row?.kit, href: `${base}/content/brand`, hint: "Everything Claude writes follows it." },
-    { label: "Connect Google Ads", done: !!row?.google || envGoogle, href: `${base}/ads?tab=accounts`, hint: "So results and pushes work." },
-    { label: "Connect Meta", done: !!row?.meta || envMeta, href: `${base}/ads?tab=accounts`, hint: "Facebook and Instagram ads and lead forms." },
-    { label: "Get an Advisor plan", done: !!row?.plan, href: `${base}/advisor`, hint: "A 30-day plan from all your data." },
-    { label: "Make ad creatives", done: !!row?.content, href: `${base}/content`, hint: "Copy and visual briefs for the ads." },
-    { label: "Build campaigns", done: !!row?.drafts, href: `${base}/advisor`, hint: "From the plan, as drafts to review." },
-    { label: "Push campaigns (paused)", done: !!row?.launched, href: `${base}/ads?tab=launch`, hint: "Nothing spends until you switch them on." },
+    { label: "Connect Google Ads", done: !!row?.google || envGoogle, href: `${base}/ads?tab=accounts`, hint: "So your ads can show on Google search." },
+    { label: "Connect Facebook and Instagram", done: !!row?.meta || envMeta, href: `${base}/ads?tab=accounts`, hint: "So your ads can show in people's feeds." },
+    { label: "Run your first ad", done: !!row?.launched, href: `${base}/new`, hint: "Four quick questions. Claude writes it for you." },
   ];
 }
 

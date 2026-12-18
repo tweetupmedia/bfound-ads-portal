@@ -6,7 +6,7 @@ import type { ActionState } from "@/app/app/actions";
 /** Messages shown in turn while a long Claude job runs, so a 1-2 minute wait doesn't look stuck. */
 const LONG_JOB_STAGES = ["Reading your data…", "Thinking it through…", "Writing it up…", "Checking the details…", "Almost there…"];
 
-function Waiting({ label, long }: { label: string; long: boolean }) {
+export function Waiting({ label, long }: { label: string; long: boolean }) {
   const [secs, setSecs] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setSecs((s) => s + 1), 1000);
