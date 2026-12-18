@@ -10,6 +10,7 @@ import { leadStats, type Workspace } from "./crm";
 import { getBrandKit } from "./content";
 import { connectionToken, listConnections } from "./ads/connections";
 import { googlePerformance, metaPerformance, type PerfRow } from "./ads/launch";
+import { intelForPrompt } from "./competitors";
 
 const MODEL = "claude-opus-5-5";
 
@@ -91,9 +92,11 @@ async function prompt(ws: Workspace, s: Snapshot) {
   lines.push("</ad_results>");
   lines.push(`<content>${s.content.map((c) => `${c.kind} ${c.status}: ${c.n}`).join(", ") || "Nothing made in the content studio yet."}</content>`);
   lines.push("</client>");
+  const intel = await intelForPrompt(ws.id);
+  if (intel) lines.push(intel);
   return `${lines.join("\n")}
 
-Review this business's performance marketing and write an improvement plan for the next 30 days. Compare results with the targets. Base every problem on the numbers above, and say "No data" rather than guessing when something isn't measured. Order actions by impact. If ad accounts or tracking aren't set up yet, the most useful advice is about getting ready to launch well.`;
+Review this business's performance marketing and write an improvement plan for the next 30 days. Compare results with the targets. Base every problem on the numbers above, and say "No data" rather than guessing when something isn't measured. Order actions by impact. If ad accounts or tracking aren't set up yet, the most useful advice is about getting ready to launch well.${intel ? " Use the competitor intel: answer what works for competitors, take the gaps they leave, and name the competitor when an action responds to one." : ""}`;
 }
 
 const SYSTEM = `You are the senior performance marketing strategist on this company's in-house team, running its own Google Ads and Meta Ads for lead generation and sales. You advise plainly and specifically: name the campaign, the number and the change. You never invent data.`;

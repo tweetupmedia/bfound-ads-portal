@@ -16,6 +16,7 @@ async function WorkspaceNav({ params }: { params: Promise<{ ws: string }> }) {
     { href: `${base}/content`, label: "Content studio" },
     { href: `${base}/ads`, label: "Campaigns" },
     { href: `${base}/advisor`, label: "Advisor", count: counts.openActions },
+    { href: `${base}/competitors`, label: "Competitors" },
     { href: `${base}/summary`, label: "Summary" },
     { href: ws.intake_id ? `/b/${ws.intake_id}` : "/start", label: "Strategy" },
     { href: `${base}/settings`, label: "Settings" },

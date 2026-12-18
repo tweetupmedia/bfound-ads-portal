@@ -148,4 +148,22 @@ export const SCHEMA: string[] = [
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (name, period)
   )`,
+  // Competitor ad intelligence (2026-12): who we watch, and each weekly read of their ads.
+  `CREATE TABLE IF NOT EXISTS bf_competitors (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL REFERENCES bf_workspaces(id) ON DELETE CASCADE,
+    name text NOT NULL,
+    website text NOT NULL,
+    meta_page_ids text,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE TABLE IF NOT EXISTS bf_competitor_reports (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL REFERENCES bf_workspaces(id) ON DELETE CASCADE,
+    report jsonb NOT NULL,
+    data jsonb NOT NULL,
+    created_by uuid REFERENCES bf_users(id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS bf_comp_rep_ws_idx ON bf_competitor_reports (workspace_id, created_at DESC)`,
 ];
