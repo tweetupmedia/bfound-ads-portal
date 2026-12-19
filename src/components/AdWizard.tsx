@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import type { ActionState } from "@/app/app/actions";
 import { Waiting } from "./ActionForm";
+import PhotoPicker from "./PhotoPicker";
 
 type Platform = "google" | "meta";
 
@@ -15,6 +16,7 @@ export interface WizardProps {
   locations: string[];
   website: string;
   customers: string;
+  privacyUrl: string;
   settingsHref: string;
 }
 
@@ -49,6 +51,7 @@ export default function AdWizard(p: WizardProps) {
   const [url, setUrl] = useState(p.website);
   const [locations, setLocations] = useState(p.locations.length === 1 ? p.locations[0] : "");
   const [customers, setCustomers] = useState(p.customers);
+  const [privacy, setPrivacy] = useState(p.privacyUrl);
   const [budget, setBudget] = useState(String(p.suggestedBudget));
   const [state, formAction, pending] = useActionState(p.action, undefined);
 
@@ -110,6 +113,18 @@ export default function AdWizard(p: WizardProps) {
           <span className="block text-sm text-muted">Best is the page about this service. Your home page works too.</span>
           <input name="url" value={url} onChange={(e) => setUrl(e.target.value)} className={`${inputCls} mt-2`} placeholder="https://yourwebsite.com/service" inputMode="url" />
         </label>
+        {where.includes("meta") && (
+          <div className="rounded-2xl border border-line p-5">
+            <span className="block font-medium">A photo for Facebook and Instagram</span>
+            <span className="block text-sm text-muted">Add one and your Facebook and Instagram ad is finished for you, contact form included. You can also add it on the next page.</span>
+            <div className="mt-3"><PhotoPicker /></div>
+            <label className="mt-4 block">
+              <span className="block text-sm font-medium">Your privacy policy page</span>
+              <span className="block text-xs text-muted">Meta shows this link on the contact form. Check it opens.</span>
+              <input name="privacy" value={privacy} onChange={(e) => setPrivacy(e.target.value)} className={`${inputCls} mt-1 text-sm`} placeholder="https://yourwebsite.com/privacy-policy" inputMode="url" />
+            </label>
+          </div>
+        )}
       </div>
 
       <div className={step === 2 ? "mt-6 space-y-5" : "hidden"}>

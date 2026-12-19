@@ -1,7 +1,7 @@
 // Pushes a launch plan into the connected ad accounts. Everything is created PAUSED,
 // so nothing spends until someone turns it on in the ad platform.
 import { googleMutate, googleSearch, googleSuggestLocations } from "./google";
-import { metaInsights, metaPost, metaSearchGeo, metaSearchInterest } from "./meta";
+import { metaCreateLeadForm, metaCta, metaInsights, metaPost, metaSearchGeo, metaSearchInterest } from "./meta";
 import { languageConstant, type GooglePlan, type MetaPlan } from "./plan";
 import type { LaunchSummary } from "./connections";
 
@@ -81,11 +81,27 @@ export async function pushGoogle(refreshToken: string, customerId: string, plan:
   return { created, warnings };
 }
 
-export async function pushMeta(token: string, accountId: string, pageId: string | null, currency: string, plan: MetaPlan): Promise<LaunchSummary> {
+/** What it takes to finish Meta ads, not just campaigns: a photo already in the ad account, and where people land. */
+export interface MetaFinish {
+  imageHash: string;
+  /** The website page the ad links to (also where the lead form's last button goes). */
+  link: string;
+  privacyUrl: string;
+}
+
+export async function pushMeta(
+  token: string,
+  accountId: string,
+  pageId: string | null,
+  currency: string,
+  plan: MetaPlan,
+  finish?: MetaFinish,
+): Promise<LaunchSummary> {
   const created: string[] = [];
   const warnings = plan.issues.filter((i) => i.level === "warning").map((i) => i.message);
   const minor = ZERO_DECIMAL.has(currency.toUpperCase()) ? 1 : 100;
   const geoCache = new Map<string, Awaited<ReturnType<typeof metaSearchGeo>>>();
+  let finished = 0;
 
   for (const c of plan.campaigns) {
     const name = `${c.name} · befound ${stamp()}`;
@@ -107,6 +123,7 @@ export async function pushMeta(token: string, accountId: string, pageId: string 
       continue;
     }
     let sets = 0;
+    const setIds: string[] = [];
     for (const a of c.adSets) {
       const geo = { countries: [] as string[], regions: [] as { key: string }[], cities: [] as { key: string }[] };
       for (const loc of a.locations) {
@@ -138,7 +155,7 @@ export async function pushMeta(token: string, accountId: string, pageId: string 
         }
         if (interests.length) targeting.flexible_spec = [{ interests }];
       }
-      await metaPost(token, `act_${accountId}/adsets`, {
+      const set = await metaPost(token, `act_${accountId}/adsets`, {
         name: a.name,
         campaign_id: camp.id,
         status: "PAUSED",
@@ -150,12 +167,62 @@ export async function pushMeta(token: string, accountId: string, pageId: string 
         ...(isLeads ? { promoted_object: { page_id: pageId } } : {}),
         targeting,
       });
+      setIds.push(set.id);
       sets++;
     }
     created.push(`Campaign "${name}" with ${sets} ad set(s), paused`);
+    if (finish && setIds.length && c.ads.length) {
+      try {
+        created.push(...(await finishMetaAds(token, accountId, pageId!, c, setIds, isLeads, finish)));
+        finished++;
+      } catch (e) {
+        warnings.push(`${c.name}: the campaign is there, but the ads couldn't be added: ${(e as Error).message} Add them in Ads Manager.`);
+      }
+    }
   }
-  warnings.push("Ads are not created yet: add the images or videos and lead form in Ads Manager, using the copy and creative briefs shown here.");
+  if (finished < plan.campaigns.filter((c) => c.supported).length)
+    warnings.push("Some ads are not created yet: add the photo and lead form in Ads Manager, using the copy shown here.");
   return { created, warnings };
+}
+
+/** Makes the lead form (for lead campaigns), one creative per ad text, and those ads in every ad set, all paused. */
+async function finishMetaAds(
+  token: string,
+  accountId: string,
+  pageId: string,
+  c: MetaPlan["campaigns"][number],
+  setIds: string[],
+  isLeads: boolean,
+  f: MetaFinish,
+) {
+  const done: string[] = [];
+  let formId: string | null = null;
+  if (isLeads) {
+    formId = await metaCreateLeadForm(token, pageId, { name: `${c.name} form ${stamp()}`, privacyUrl: f.privacyUrl, websiteUrl: f.link });
+    done.push("Contact form (name, email, phone)");
+  }
+  for (const ad of c.ads) {
+    const cta = metaCta(ad.callToAction);
+    const creative = await metaPost(token, `act_${accountId}/adcreatives`, {
+      name: `${ad.name} · befound ${stamp()}`,
+      object_story_spec: {
+        page_id: pageId,
+        link_data: {
+          image_hash: f.imageHash,
+          link: f.link,
+          message: ad.primaryText,
+          name: ad.headline.slice(0, 255),
+          ...(ad.description ? { description: ad.description } : {}),
+          call_to_action: formId ? { type: cta, value: { lead_gen_form_id: formId } } : { type: cta, value: { link: f.link } },
+        },
+      },
+    });
+    for (const setId of setIds) {
+      await metaPost(token, `act_${accountId}/ads`, { name: ad.name, adset_id: setId, creative: { creative_id: creative.id }, status: "PAUSED" });
+    }
+  }
+  done.push(`${c.ads.length * setIds.length} ad(s) with your photo, paused`);
+  return done;
 }
 
 export interface PerfRow {

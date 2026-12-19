@@ -28,6 +28,7 @@ async function NewAd({ params }: { params: PageProps<"/app/[ws]/new">["params"] 
           locations={d.locations}
           website={d.website}
           customers={d.customers}
+          privacyUrl={d.privacyUrl}
           settingsHref={`/app/${ws.id}/ads?tab=accounts`}
         />
       </div>
