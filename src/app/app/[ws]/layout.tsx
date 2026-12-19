@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { requireWorkspace } from "@/lib/crm";
 import { navCounts } from "@/lib/overview";
 import { logoutAction } from "@/app/auth-actions";
-import WorkspaceTabs from "@/components/WorkspaceTabs";
+import WorkspaceTabs, { MoreMenu } from "@/components/WorkspaceTabs";
 import { CelebrateHost } from "@/components/Celebrate";
 
 async function WorkspaceNav({ params }: { params: Promise<{ ws: string }> }) {
@@ -10,15 +10,19 @@ async function WorkspaceNav({ params }: { params: Promise<{ ws: string }> }) {
   const { ws } = await requireWorkspace(wsId);
   const counts = await navCounts(ws.id);
   const base = `/app/${ws.id}`;
+  // Kept to what a first-time user needs; everything else is under "More".
   const links = [
     { href: base, label: "Home", exact: true },
+    { href: `${base}/new`, label: "Run an ad" },
     { href: `${base}/leads`, label: "Leads", count: counts.newLeads },
-    { href: `${base}/content`, label: "Content studio" },
-    { href: `${base}/ads`, label: "Campaigns" },
-    { href: `${base}/advisor`, label: "Advisor", count: counts.openActions },
-    { href: `${base}/summary`, label: "Summary" },
-    { href: ws.intake_id ? `/b/${ws.intake_id}` : "/start", label: "Strategy" },
-    { href: `${base}/settings`, label: "Settings" },
+    { href: `${base}/ads`, label: "Your ads" },
+  ];
+  const more = [
+    { href: `${base}/advisor`, label: "Advisor", hint: "Ideas to get more leads", count: counts.openActions },
+    { href: `${base}/content`, label: "Content studio", hint: "Posts and ad pictures" },
+    { href: ws.intake_id ? `/b/${ws.intake_id}` : "/start", label: "Strategy", hint: "The full marketing plan" },
+    { href: `${base}/summary`, label: "Summary", hint: "Everything done so far" },
+    { href: `${base}/settings`, label: "Settings", hint: "Team and connections" },
   ];
   return (
     <div className="sticky top-0 z-20 border-b border-line bg-white/95 backdrop-blur print:hidden">
@@ -27,6 +31,7 @@ async function WorkspaceNav({ params }: { params: Promise<{ ws: string }> }) {
         <div className="min-w-0 flex-1">
           <WorkspaceTabs links={links} />
         </div>
+        <MoreMenu links={more} />
         <form action={logoutAction} className="shrink-0">
           <button className="text-sm text-muted hover:text-ink">Log out</button>
         </form>

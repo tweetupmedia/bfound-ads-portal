@@ -68,7 +68,15 @@ export default async function HomePage({ params }: PageProps<"/app/[ws]">) {
       <h1 className="text-4xl font-bold lowercase tracking-tight">{firstName ? `hi ${firstName.toLowerCase()}.` : "today."}</h1>
       <p className="mt-2 text-muted">Where things stand and what to do next.</p>
 
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <div className="mt-6 flex flex-col gap-4 rounded-3xl bg-ink p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8">
+        <div>
+          <div className="text-2xl font-bold tracking-tight">Run an ad on Google, Facebook and Instagram.</div>
+          <p className="mt-1 text-white/70">Answer four quick questions. Claude writes the ad, you check it, and nothing is spent until you switch it on.</p>
+        </div>
+        <Link href={`${base}/new`} className="shrink-0 self-start rounded-full bg-white px-6 py-3 font-semibold text-ink hover:bg-white/90 sm:self-auto">Run an ad</Link>
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <Link href={`${base}/leads`} className="block">
           <Card className="h-full hover:border-ink">
             <div className="text-sm text-muted">Leads this week</div>
@@ -90,8 +98,8 @@ export default async function HomePage({ params }: PageProps<"/app/[ws]">) {
           <Card className="flex h-full items-center gap-4 hover:border-ink">
             {plan ? <ProgressRing done={plan.done} total={plan.total} /> : <div className="text-4xl font-bold">–</div>}
             <div>
-              <div className="text-sm text-muted">Advisor plan</div>
-              <div className="font-semibold">{plan ? `${plan.done} of ${plan.total} actions done` : "No plan yet"}</div>
+              <div className="text-sm text-muted">Ideas to get more leads</div>
+              <div className="font-semibold">{plan ? `${plan.done} of ${plan.total} done` : "Ask the Advisor"}</div>
               {plan && (
                 <div className="text-xs text-muted">
                   health score <ScoreBadge base={plan.score.base} now={plan.score.now} size="sm" />
@@ -111,13 +119,13 @@ export default async function HomePage({ params }: PageProps<"/app/[ws]">) {
         </Suspense>
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1.3fr_1fr]">
+      <div className={`mt-8 grid gap-6 ${setupDone < steps.length ? "lg:grid-cols-[1.3fr_1fr]" : ""}`}>
         <section>
-          <h2 className="text-2xl font-bold lowercase tracking-tight">do next.</h2>
+          <h2 className="text-2xl font-bold lowercase tracking-tight">ideas to get more leads.</h2>
           {!plan ? (
             <Card className="mt-3">
-              <p className="text-sm">The Advisor reads your leads, ad results and content, then writes a 30-day plan. Your next steps will show here.</p>
-              <Link href={`${base}/advisor`} className="mt-3 inline-block rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Write my plan</Link>
+              <p className="text-sm">The Advisor looks at your leads and ad results, then suggests a few simple things to get more leads. They&apos;ll show here.</p>
+              <Link href={`${base}/advisor`} className="mt-3 inline-block rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Get ideas</Link>
             </Card>
           ) : nextUp.length === 0 ? (
             <Card className="mt-3">
@@ -146,9 +154,10 @@ export default async function HomePage({ params }: PageProps<"/app/[ws]">) {
           )}
         </section>
 
+        {setupDone < steps.length && (
         <section>
           <div className="flex items-end justify-between">
-            <h2 className="text-2xl font-bold lowercase tracking-tight">setup.</h2>
+            <h2 className="text-2xl font-bold lowercase tracking-tight">getting started.</h2>
             <span className="text-sm text-muted">{setupDone} of {steps.length}</span>
           </div>
           <div className="mt-2 h-1.5 rounded-full bg-black/10">
@@ -169,8 +178,8 @@ export default async function HomePage({ params }: PageProps<"/app/[ws]">) {
               ))}
             </ul>
           </Card>
-          <Link href={`${base}/summary`} className="mt-3 block text-sm text-muted underline">See everything approved so far</Link>
         </section>
+        )}
       </div>
     </div>
   );
