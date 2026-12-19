@@ -120,3 +120,49 @@ export async function metaSubscribePageLeads(userToken: string, pageId: string) 
   if (!page.access_token) throw new MetaError("No page access; make sure you're an admin of this Page.");
   await graph("POST", `${pageId}/subscribed_apps`, page.access_token, { subscribed_fields: "leadgen" });
 }
+
+/** A Page access token, needed for Page-owned things such as lead forms. */
+export async function metaPageToken(userToken: string, pageId: string) {
+  const page = await graph<{ access_token?: string }>("GET", pageId, userToken, { fields: "access_token" });
+  if (!page.access_token) throw new MetaError("No access to the Facebook Page; make sure the system user is an admin of this Page.");
+  return page.access_token;
+}
+
+/** Uploads a photo to the ad account's image library. Returns its hash (used in ads) and a URL to show it. */
+export async function metaUploadImage(token: string, accountId: string, bytes: Buffer, name: string) {
+  const j = await graph<{ images?: Record<string, { hash: string; url?: string }> }>("POST", `act_${accountId}/adimages`, token, {
+    bytes: bytes.toString("base64"),
+    name: name.slice(0, 100),
+  });
+  const img = Object.values(j.images ?? {})[0];
+  if (!img?.hash) throw new MetaError("Meta didn't accept the photo. Try a JPG or PNG.");
+  return { hash: img.hash, url: img.url ?? null };
+}
+
+/** An instant form (lead form) on the Page asking for name, email and phone. Returns the form id. */
+export async function metaCreateLeadForm(
+  userToken: string,
+  pageId: string,
+  input: { name: string; privacyUrl: string; websiteUrl: string },
+) {
+  const pageToken = await metaPageToken(userToken, pageId);
+  const form = await graph<{ id: string }>("POST", `${pageId}/leadgen_forms`, pageToken, {
+    name: input.name.slice(0, 100),
+    locale: "EN_US",
+    questions: [{ type: "FULL_NAME" }, { type: "EMAIL" }, { type: "PHONE" }],
+    privacy_policy: { url: input.privacyUrl, link_text: "Privacy policy" },
+    follow_up_action_url: input.websiteUrl,
+  });
+  return form.id;
+}
+
+const CTA: Record<string, string> = {
+  "get quote": "GET_QUOTE",
+  "sign up": "SIGN_UP",
+  "learn more": "LEARN_MORE",
+  "apply now": "APPLY_NOW",
+  "contact us": "CONTACT_US",
+  subscribe: "SUBSCRIBE",
+};
+/** Meta's call-to-action code for a button label like "Get quote". */
+export const metaCta = (label: string) => CTA[label.trim().toLowerCase()] ?? "LEARN_MORE";

@@ -5,8 +5,9 @@ import { requireWorkspace } from "@/lib/crm";
 import { getDraft } from "@/lib/drafts";
 import { listConnections } from "@/lib/ads/connections";
 import { buildGooglePlan, buildMetaPlan, parseMoney } from "@/lib/ads/plan";
-import { launchedPlatforms, type QuickDraft } from "@/lib/quick-ad";
-import { publishQuickAdAction } from "../../../quick-ad-actions";
+import { guessPrivacyUrl, launchedPlatforms, type QuickDraft } from "@/lib/quick-ad";
+import { publishQuickAdAction, setQuickPhotoAction } from "../../../quick-ad-actions";
+import PhotoPicker from "@/components/PhotoPicker";
 import ActionForm from "@/components/ActionForm";
 import { Card, PageSkeleton } from "@/components/ui";
 
@@ -39,7 +40,7 @@ function GooglePreview({ headlines, descriptions, url }: { headlines: string[]; 
 }
 
 /** Roughly how a Facebook or Instagram feed ad looks. The photo is added later in Meta. */
-function MetaPreview({ page, ad }: { page: string; ad: { primaryText: string; headline: string; description: string; callToAction: string; creativeBrief: string } }) {
+function MetaPreview({ page, photo, ad }: { page: string; photo?: string | null; ad: { primaryText: string; headline: string; description: string; callToAction: string; creativeBrief: string } }) {
   return (
     <div className="w-72 shrink-0 overflow-hidden rounded-xl border border-line bg-white text-sm">
       <div className="flex items-center gap-2 p-3">
@@ -50,9 +51,14 @@ function MetaPreview({ page, ad }: { page: string; ad: { primaryText: string; he
         </span>
       </div>
       <p className="line-clamp-4 px-3 pb-3">{ad.primaryText}</p>
-      <div className="flex aspect-square items-center justify-center bg-black/[0.05] p-5 text-center text-xs text-muted">
-        <span><b className="block text-ink">Your photo goes here</b>{ad.creativeBrief}</span>
-      </div>
+      {photo ? (
+        // eslint-disable-next-line @next/next/no-img-element -- Meta-hosted image, shown as-is
+        <img src={photo} alt="" className="aspect-square w-full object-cover" />
+      ) : (
+        <div className="flex aspect-square items-center justify-center bg-black/[0.05] p-5 text-center text-xs text-muted">
+          <span><b className="block text-ink">Your photo goes here</b>{ad.creativeBrief}</span>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-2 bg-black/[0.03] p-3">
         <span className="min-w-0">
           <span className="block truncate font-semibold">{ad.headline}</span>
@@ -94,6 +100,10 @@ async function Review({ params, searchParams }: { params: PageProps<"/app/[ws]/n
   const keywords = g ? [...new Set(g.adGroups.flatMap((a) => a.keywords.map((k) => k.text)))] : [];
   const problems = [...gPlan.issues, ...mPlan.issues].filter((i) => i.level === "blocker");
   const base = `/app/${ws.id}`;
+  const photo = d.quick?.photo;
+  const metaFinished = !!(photo?.hash && d.quick?.privacyUrl);
+  // Once the photo is in, Claude's "add a photo" reminders no longer apply.
+  const tips = metaFinished ? d.beforeLaunch.filter((b) => !/photo|image|picture|creative/i.test(b)) : d.beforeLaunch;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
@@ -114,10 +124,14 @@ async function Review({ params, searchParams }: { params: PageProps<"/app/[ws]/n
           )}
           {m && (
             <Card className="mt-4">
-              <h2 className="text-lg font-semibold">Finish and switch it on in Facebook and Instagram</h2>
+              <h2 className="text-lg font-semibold">{metaFinished ? "Switch it on in Facebook and Instagram" : "Finish and switch it on in Facebook and Instagram"}</h2>
               <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
                 <li>Open <a className="underline" href={`https://adsmanager.facebook.com/adsmanager/manage/campaigns${mConn?.account_id ? `?act=${mConn.account_id}` : ""}`} target="_blank" rel="noreferrer">Meta Ads Manager</a> and find <b>{m.name}</b>.</li>
-                <li>Inside it, click <b>Create ad</b>. Add a photo and copy in the ad text from below. Meta asks you to pick or make a simple contact form; the default one is fine.</li>
+                {metaFinished ? (
+                  <li>Click into it and have a quick look at the {m.ads.length} ads and the contact form.</li>
+                ) : (
+                  <li>Inside it, click <b>Create ad</b>. Add a photo and copy in the ad text from below. Meta asks you to pick or make a simple contact form; the default one is fine.</li>
+                )}
                 <li>Turn the switch next to the campaign on.</li>
               </ol>
             </Card>
@@ -163,18 +177,36 @@ async function Review({ params, searchParams }: { params: PageProps<"/app/[ws]/n
           <h2 className="text-2xl font-bold lowercase tracking-tight">on facebook and instagram.</h2>
           <p className="mt-1 text-sm text-muted">Meta shows it to people in these places it thinks are most likely to get in touch. {m.ads.length} versions, so Meta can learn which works best.</p>
           <div className="no-scrollbar mt-3 flex gap-3 overflow-x-auto pb-2">
-            {m.ads.map((a) => <MetaPreview key={a.name} page={page} ad={a} />)}
+            {m.ads.map((a) => <MetaPreview key={a.name} page={page} photo={photo?.url} ad={a} />)}
           </div>
           {launched.has("meta") && !allDone && <p className="mt-2 text-sm text-green-700">Created in Meta, paused.</p>}
+          {!launched.has("meta") && d.quick && (
+            <Card className={`mt-4 ${metaFinished ? "" : "border-ink"}`}>
+              <h3 className="font-semibold">{metaFinished ? "Photo added ✓" : "Add a photo to finish this ad"}</h3>
+              <p className="mt-1 text-sm text-muted">
+                {metaFinished
+                  ? "We'll create the ads with this photo and a simple contact form (name, email, phone). Leads from it arrive in Leads."
+                  : "With a photo we create the whole ad for you, including a simple contact form. Without one, you'd add it in Meta Ads Manager yourself."}
+              </p>
+              <ActionForm action={setQuickPhotoAction.bind(null, ws.id, row.id)} submitLabel={metaFinished ? "Save changes" : "Save photo"} pendingLabel="Uploading…" className="mt-4">
+                <PhotoPicker current={photo?.url} />
+                <label className="mt-4 block text-sm">
+                  <span className="block font-medium">Your privacy policy page</span>
+                  <span className="block text-xs text-muted">Meta shows this link on the contact form. Check it opens.</span>
+                  <input name="privacy" defaultValue={d.quick.privacyUrl ?? guessPrivacyUrl(ws.website)} className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm outline-none focus:border-ink" />
+                </label>
+              </ActionForm>
+            </Card>
+          )}
         </section>
       )}
 
       {!allDone && (
         <>
-          {d.beforeLaunch.length > 0 && (
+          {tips.length > 0 && (
             <Card className="mt-8">
               <h2 className="font-semibold">Good to know</h2>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{d.beforeLaunch.map((b, i) => <li key={i}>{b}</li>)}</ul>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{tips.map((b, i) => <li key={i}>{b}</li>)}</ul>
             </Card>
           )}
           {problems.length > 0 ? (

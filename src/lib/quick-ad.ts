@@ -21,6 +21,10 @@ export interface QuickAdInput {
   /** Per platform, per day, in `currency`. */
   dailyBudget: number;
   currency: string;
+  /** Facebook and Instagram: the photo, already in the Meta ad account. */
+  photo?: { hash: string; url: string | null };
+  /** Facebook and Instagram lead forms must link to a privacy policy. */
+  privacyUrl?: string;
 }
 
 /** A draft made by "Run an ad" keeps what was asked, so the review page can talk about it in the same words. */
@@ -28,6 +32,17 @@ export type QuickDraft = CampaignDraft & { quick?: QuickAdInput };
 
 /** Suggested daily amount per platform: enough to learn something in two weeks, small enough to be safe. */
 export const SUGGESTED_DAILY = 20;
+
+/** Where the privacy policy probably is: PRIVACY_POLICY_URL if set, else <website>/privacy-policy. */
+export function guessPrivacyUrl(website: string | null | undefined) {
+  if (process.env.PRIVACY_POLICY_URL?.trim()) return process.env.PRIVACY_POLICY_URL.trim();
+  if (!website) return "";
+  try {
+    return new URL("/privacy-policy", /^https?:/i.test(website) ? website : `https://${website}`).toString();
+  } catch {
+    return "";
+  }
+}
 
 /** Starting answers for the questions, from what the portal already knows. */
 export async function quickAdDefaults(ws: Workspace) {
@@ -44,6 +59,7 @@ export async function quickAdDefaults(ws: Workspace) {
     locations: locations.slice(0, 6),
     customers: (kit.audience ?? "").split("\n")[0]?.slice(0, 200) ?? "",
     website: ws.website ?? "",
+    privacyUrl: guessPrivacyUrl(ws.website),
   };
 }
 
@@ -52,7 +68,7 @@ const SYSTEM = `You are a careful performance marketer setting up a first ad for
 Rules:
 - Use only the facts given. Never invent prices, discounts, guarantees, awards or numbers.
 - Google (only if asked): exactly 1 campaign, type "Search", bidStrategy "Maximize clicks" (no conversion tracking is assumed). 1 or 2 ad groups, 8-12 keywords each, mostly phrase and exact match, a few broad. 12-15 headlines of at most 30 characters and exactly 4 descriptions of at most 90 characters per ad group. 15-30 negative keywords that keep out job seekers, free/DIY searches and unrelated meanings. Final URL is the page given. Languages: English unless told otherwise. No sitelinks or callouts needed (leave them empty).
-- Meta (only if asked): exactly 1 campaign, objective "Leads", conversionLocation "Instant form". 1 ad set with audienceType "Advantage+ audience", ages 18-65, genders "All", no interests, placements "Advantage+ placements". 3 ads with different angles (the problem, the result, why us), format "Single image", headline at most 40 characters, callToAction "Learn more" or "Get quote" or "Sign up", and a concrete creativeBrief describing a photo that a non-designer could take or find.
+- Meta (only if asked): exactly 1 campaign, objective "Leads", conversionLocation "Instant form". 1 ad set with audienceType "Advantage+ audience", ages 18-65, genders "All", no interests, placements "Advantage+ placements". 3 ads with different angles (the problem, the result, why us), all using the same one photo, format "Single image", headline at most 40 characters, callToAction exactly one of "Learn more", "Get quote", "Sign up" or "Contact us", and a creativeBrief describing the kind of photo that fits.
 - Budgets: dailyBudget exactly as given, written "<CURRENCY> <amount>".
 - Count characters carefully. Plain, confident English. No hype, no emojis, no ALL CAPS.
 - title: a short everyday name, e.g. "EOR services in UAE".

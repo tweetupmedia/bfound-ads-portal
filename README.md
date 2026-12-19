@@ -45,6 +45,7 @@ Code: `src/lib/ads/google.ts`, `meta.ts` (API clients), `plan.ts` (blueprint to 
 | `BLOB_READ_WRITE_TOKEN` | strategy briefs | Vercel Blob store (private). Set automatically when a Blob store is connected. |
 | `TEAM_EMAILS` | login | Comma-separated emails allowed to sign up and log in. Removing an email locks that person out. If empty, only the first account can be created. (`AGENCY_EMAILS` still works as the old name.) |
 | `COMPANY_NAME`, `COMPANY_WEBSITE` | workspace | The company the tool runs ads for, shown everywhere. |
+| `PRIVACY_POLICY_URL` | optional | Privacy page linked on Facebook/Instagram lead forms. Default: `<COMPANY_WEBSITE>/privacy-policy`, editable per ad. |
 | `ANTHROPIC_API_KEY` | strategy, content, advisor | Claude API key (model `claude-opus-5-5`). |
 | `APP_URL` | sign-in links, webhooks | `https://ads.befoundglobal.com` |
 | `TOKEN_ENCRYPTION_KEY` | Google sign-in | Random string, 32+ characters (`openssl rand -base64 48`). Encrypts stored tokens and signs sign-in links. |
